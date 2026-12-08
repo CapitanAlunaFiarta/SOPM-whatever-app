@@ -50,8 +50,11 @@ Aplicația e în română, engleză și spaniolă.
   „nu există”), nu-ți mai poate cere să intre în activitățile tale, iar tu nu-i mai vezi mesajele din comunitate. Lista
   celor blocați (cu „Deblochează”) e în Profil. Orice mesaj al altcuiva (comunitate, privat, chatul unei activități) sau
   un profil se poate raporta cu un motiv (spam, hărțuire, conținut nepotrivit, altceva); textul se copiază în raport, iar
-  administratorul îl vede în panoul Admin, unde poate șterge mesajul sau închide raportul.
-- **Datele mele** (Profil): „Descarcă datele” dă un JSON cu tot ce ai pus în aplicație (fără parolă, token-uri sau poze);
+  administratorul îl vede în panoul Admin, unde poate șterge mesajul sau închide raportul. La fiecare raport nou
+  adminul primește o notificare (indiferent de tipurile alese), iar pe tab-ul Admin apare câte rapoarte așteaptă.
+  Blocarea anulează și favorurile în desfășurare dintre cei doi (datoriile rămân cum erau).
+- **Datele mele** (Profil): „Descarcă datele” dă un JSON cu tot ce ai pus în aplicație (activități cu pașii și zilele
+  alese, finalizări, prieteni, favoruri, provocări, mesaje; fără parolă, token-uri sau poze);
   „Șterge contul” cere parola și șterge definitiv contul cu activitățile, mesajele și prieteniile lui. Contul de
   administrator nu se poate șterge.
 - **Zile alese** (la repetarea săptămânală): ex. luni, miercuri și vineri. După ce confirmă toți, activitatea revine în
@@ -85,7 +88,7 @@ Aplicația e în română, engleză și spaniolă.
     din Setări), deci verificarea merge și dacă aplicația a fost închisă între timp. Datele nu pleacă de pe telefon.
   - La final, o activitate fără locație sau biometrie se confirmă singură; celelalte se confirmă cu un buton, cu verificările obișnuite.
   - **Statistici**: pe ecranul de focus apar minutele din săptămâna asta (luni–duminică, pe zile), sesiunile reușite și
-    cele picate (renunțarea se numără la picate). Istoricul (ultimele 100 de sesiuni) rămâne doar pe telefon.
+    cele picate (renunțarea se numără la picate). Istoricul (ultimele 50 de sesiuni) rămâne doar pe telefon.
   - Pe iOS ar fi nevoie de API-ul Screen Time (Family Controls), pentru care Apple cere o aprobare specială, iar un browser nu
     poate vedea alte aplicații. De aceea butonul Focus apare doar în APK-ul de Android (nici în Expo Go).
 - **Profil**: poză (aleasă din galerie, decupată pătrat) și o descriere scurtă (160 de caractere).

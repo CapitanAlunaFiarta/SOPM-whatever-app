@@ -55,10 +55,16 @@ public class AccountController {
         data.put("account", account);
         data.put("activities", db.queryForList("SELECT id, title, description, category, priority, status, "
                 + "due_date::text AS \"dueDate\", is_recurring AS recurring, repeat_every AS \"repeatEvery\", "
-                + "repeat_unit AS \"repeatUnit\", requires_location AS \"requiresLocation\", latitude, longitude, "
+                + "repeat_unit AS \"repeatUnit\", repeat_days AS \"repeatDays\", requires_location AS \"requiresLocation\", "
+                + "latitude, longitude, "
                 + "allowed_radius_meters AS \"radiusMeters\", requires_biometrics AS \"requiresBiometrics\", "
                 + "shared_at::text AS \"sharedAt\", finished_at::text AS \"finishedAt\", canceled_at::text AS \"canceledAt\" "
                 + "FROM tasks WHERE owner_email = ? ORDER BY id", me));
+        data.put("activitySteps", db.queryForList("SELECT s.task_id AS \"activityId\", s.title, (s.done_at IS NOT NULL) AS done "
+                + "FROM task_steps s JOIN tasks t ON t.id = s.task_id WHERE t.owner_email = ? ORDER BY s.task_id, s.position, s.id", me));
+        data.put("challenges", db.queryForList("SELECT c.id, c.title, c.category, c.week_start::text AS \"weekStart\", m.status, "
+                + "(c.owner_email = ?) AS \"createdByMe\" FROM challenge_members m JOIN challenges c ON c.id = m.challenge_id "
+                + "WHERE m.user_email = ? ORDER BY c.week_start, c.id", me, me));
         data.put("completions", db.queryForList("SELECT task_id AS \"activityId\", category, completed_on::text AS \"completedOn\", "
                 + "completed_at::text AS \"completedAt\", latitude, longitude FROM task_completions WHERE user_email = ? ORDER BY id", me));
         data.put("groupActivities", db.queryForList("SELECT t.id AS \"activityId\", t.title, p.status FROM task_participants p "

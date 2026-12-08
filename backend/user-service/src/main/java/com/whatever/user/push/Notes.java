@@ -16,11 +16,21 @@ public final class Notes {
     public static final String UPDATE = "Deschide Whatever ca să actualizezi aplicația.";
     public static final String TEST_TITLE = "Notificările merg!";
     public static final String TEST = "Așa vei afla de cereri, mesaje, favoruri, invitații și versiuni noi.";
+    public static final String REPORT_TITLE = "Raport nou";
+    public static final String REPORT_MESSAGE = "@{0} a raportat un mesaj de la @{1}.";
+    public static final String REPORT_PROFILE = "@{0} a raportat profilul @{1}.";
     /** Șabloanele care trebuie să aibă traducere (verificat în teste). */
     public static final List<String> TRANSLATED = List.of(FRIEND_REQUEST_TITLE, FRIEND_REQUEST, FRIEND_ACCEPTED_TITLE,
-            FRIEND_ACCEPTED, COMMUNITY_REPLY_TITLE, UPDATE_TITLE, UPDATE, TEST_TITLE, TEST);
+            FRIEND_ACCEPTED, COMMUNITY_REPLY_TITLE, UPDATE_TITLE, UPDATE, TEST_TITLE, TEST, REPORT_TITLE, REPORT_MESSAGE,
+            REPORT_PROFILE);
 
     private Notes() {
+    }
+
+    /** Pentru administrator: cineva a raportat un mesaj sau un profil (se deschide panoul Admin). */
+    public static PushService.Note report(String reporter, String reported, boolean profile) {
+        return new PushService.Note(REPORT_TITLE, List.of(), profile ? REPORT_PROFILE : REPORT_MESSAGE, List.of(reporter, reported),
+                "/admin", "reports", false);
     }
 
     public static PushService.Note friendRequest(String name) {
