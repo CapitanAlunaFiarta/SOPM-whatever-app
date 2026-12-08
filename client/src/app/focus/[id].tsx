@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { FocusStats } from '@/components/FocusStats';
 import { ProgressRing } from '@/components/ProgressRing';
 import {
   AppText, Banner, Button, Card, ChipGroup, EmptyState, Loading, MultiChipGroup, Row, Screen, TextField,
@@ -10,11 +11,11 @@ import { useI18n } from '@/i18n';
 import { errorMessage } from '@/lib/api';
 import { confirmAction, showMessage } from '@/lib/dialogs';
 import {
-  clearSession, currentSession, focusAvailable, hasUsageAccess, launchableApps, openedApps, openUsageAccessSettings, saveApps,
-  savedApps, saveSession,
+  clearSession, currentSession, focusAvailable, focusHistory, hasUsageAccess, launchableApps, openedApps, openUsageAccessSettings,
+  recordFocus, saveApps, savedApps, saveSession,
 } from '@/lib/focus';
 import {
-  FOCUS_DURATIONS, focusOutcome, formatRemaining, newSession, type FocusApp, type FocusSession,
+  FOCUS_DURATIONS, focusOutcome, focusRecord, formatRemaining, newSession, type FocusApp, type FocusRecord, type FocusSession,
 } from '@/lib/focusRules';
 import { useCompleteTask, useTasks } from '@/lib/queries';
 
@@ -50,6 +51,7 @@ export default function FocusScreen() {
   const [minutes, setMinutes] = useState('25');
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<FocusRecord[]>([]);
   const phaseRef = useRef<Phase>(phase);
   const checking = useRef(false);
   const autoConfirmed = useRef(false);
@@ -70,6 +72,8 @@ export default function FocusScreen() {
         return;
       }
       await clearSession();
+      setHistory(await recordFocus(focusRecord(session, outcome.status, outcome.status === 'failed'
+        ? session.startedAt + outcome.afterMinutes * 60_000 : session.endsAt)));
       show(outcome.status === 'failed'
         ? { kind: 'failed', session, app: outcome.app, afterMinutes: outcome.afterMinutes }
         : { kind: 'succeeded', session });
@@ -109,6 +113,10 @@ export default function FocusScreen() {
   useEffect(() => {
     currentSession().then(resume).catch((e) => setError(errorMessage(e)));
   }, [resume]);
+
+  useEffect(() => {
+    focusHistory().then(setHistory).catch(() => undefined);
+  }, []);
 
   // La întoarcerea în aplicație: reverificăm sesiunea sau accesul dat între timp din Setări.
   useEffect(() => {
@@ -158,6 +166,7 @@ export default function FocusScreen() {
   const giveUp = async (session: FocusSession) => {
     if (!(await confirmAction(t('focus.giveUpTitle'), t('focus.giveUpText'), t('focus.giveUp')))) return;
     await clearSession();
+    setHistory(await recordFocus(focusRecord(session, 'gaveUp', Date.now())));
     show({ kind: 'gaveUp', session });
   };
 
@@ -256,6 +265,8 @@ export default function FocusScreen() {
           <Button title={t('focus.openOther')} icon="leaf-outline" onPress={() => router.replace(`/focus/${phase.session.taskId}`)} />
         </Card>
       )}
+
+      {['setup', 'failed', 'gaveUp', 'succeeded'].includes(phase.kind) ? <FocusStats history={history} /> : null}
     </Screen>
   );
 }

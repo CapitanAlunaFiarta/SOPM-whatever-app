@@ -84,6 +84,8 @@ Aplicația e în română, engleză și spaniolă.
   - Whatever citește istoricul de utilizare al telefonului (permisiunea „Acces la datele de utilizare”, dată o singură dată
     din Setări), deci verificarea merge și dacă aplicația a fost închisă între timp. Datele nu pleacă de pe telefon.
   - La final, o activitate fără locație sau biometrie se confirmă singură; celelalte se confirmă cu un buton, cu verificările obișnuite.
+  - **Statistici**: pe ecranul de focus apar minutele din săptămâna asta (luni–duminică, pe zile), sesiunile reușite și
+    cele picate (renunțarea se numără la picate). Istoricul (ultimele 100 de sesiuni) rămâne doar pe telefon.
   - Pe iOS ar fi nevoie de API-ul Screen Time (Family Controls), pentru care Apple cere o aprobare specială, iar un browser nu
     poate vedea alte aplicații. De aceea butonul Focus apare doar în APK-ul de Android (nici în Expo Go).
 - **Profil**: poză (aleasă din galerie, decupată pătrat) și o descriere scurtă (160 de caractere).
@@ -111,6 +113,10 @@ Aplicația e în română, engleză și spaniolă.
   „Începe azi unul nou”); apăsarea deschide aplicația. Modulul Kotlin local `client/modules/streak-widget` (AppWidgetProvider)
   primește de la aplicație streak-ul, ziua ultimei confirmări și textele în limba aleasă; între timp widgetul își dă
   seama singur, fără internet, de o zi nouă sau de un streak rupt (ora României). La deconectare se golește.
+- **Temă** (Profil): întunecată (implicit), luminoasă sau „Sistem” (tema telefonului/browserului de la pornire). La
+  schimbare aplicația se repornește (pe web pagina se reîncarcă), pentru că stilurile se calculează o dată, la pornire.
+  Culorile temei luminoase au cel puțin 4,5:1 contrast pe carduri; harta zilelor active și barele de focus au trepte
+  verificate separat pentru fiecare temă.
 - **Limbi**: română, engleză, spaniolă. Aplicația pornește în limba telefonului/browserului (altfel engleză) și ține minte
   alegerea din Profil sau de pe ecranele de autentificare. Trimite `Accept-Language`, iar serverele traduc mesajele de eroare
   (`i18n/messages.tsv` din fiecare serviciu) și emailul de resetare a parolei.

@@ -769,6 +769,18 @@ export const ro = {
   'challenge.leave': 'Ieși din provocare',
   'challenge.deleteConfirm': 'Ștergi provocarea?',
   'challenge.leaveConfirm': 'Ieși din provocare?',
+  // Tema aplicației
+  'theme.title': 'Temă',
+  'theme.system': 'Sistem',
+  'theme.dark': 'Întunecată',
+  'theme.light': 'Luminoasă',
+  'theme.hint': 'La schimbare aplicația se repornește. „Sistem” urmează tema telefonului sau a browserului de la pornire.',
+  // Statistici focus
+  'focus.statsTitle': 'Focus săptămâna asta',
+  'focus.statsMinutes': 'Minute',
+  'focus.statsSucceeded': 'Reușite',
+  'focus.statsFailed': 'Picate',
+  'focus.statsHint': 'Sesiunile sunt păstrate doar pe acest telefon. Renunțările se numără la picate.',
   'plural.days': { one: '{count} zi', few: '{count} zile', other: '{count} de zile' },
   'plural.points': { one: '{count} punct', few: '{count} puncte', other: '{count} de puncte' },
   'plural.accounts': { one: '{count} cont', few: '{count} conturi', other: '{count} de conturi' },

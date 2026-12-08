@@ -802,6 +802,26 @@ if (ok) {
     await button('Închide').click();
   });
 
+  await step('tema luminoasă din Profil (pagina se reîncarcă), apoi înapoi la cea întunecată', async () => {
+    await page.goto(`${BASE}/profile`);
+    await seen('Temă');
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    if (await background() !== 'rgb(7, 11, 20)') throw new Error(`Tema implicită nu e cea întunecată: ${await background()}`);
+    let reloaded = page.waitForEvent('load');
+    await visible(page.getByRole('tab', { name: 'Luminoasă' })).click();
+    await reloaded;
+    await seen('Temă');
+    if (await background() !== 'rgb(243, 245, 249)') throw new Error(`Tema luminoasă nu s-a aplicat: ${await background()}`);
+    const card = await visible(page.getByText('Temă', { exact: true })).first()
+      .evaluate((node) => getComputedStyle(node.parentElement).backgroundColor);
+    if (card !== 'rgb(255, 255, 255)') throw new Error(`Cardurile nu sunt albe în tema luminoasă: ${card}`);
+    reloaded = page.waitForEvent('load');
+    await visible(page.getByRole('tab', { name: 'Întunecată' })).click();
+    await reloaded;
+    await seen('Temă');
+    if (await background() !== 'rgb(7, 11, 20)') throw new Error(`Tema întunecată nu a revenit: ${await background()}`);
+  });
+
   await step('notificări: pornite în browser, tipuri alese, notificare de probă (criptată) primită', async () => {
     const received = [];
     const receiver = createServer((request, response) => {

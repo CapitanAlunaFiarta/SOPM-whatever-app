@@ -765,6 +765,18 @@ export const es: Dictionary = {
   'challenge.leave': 'Salir del reto',
   'challenge.deleteConfirm': '¿Eliminar este reto?',
   'challenge.leaveConfirm': '¿Salir de este reto?',
+  // Tema aplicației
+  'theme.title': 'Tema',
+  'theme.system': 'Sistema',
+  'theme.dark': 'Oscuro',
+  'theme.light': 'Claro',
+  'theme.hint': 'La app se reinicia al cambiarlo. «Sistema» sigue el tema del teléfono o del navegador al iniciar.',
+  // Statistici focus
+  'focus.statsTitle': 'Concentración esta semana',
+  'focus.statsMinutes': 'Minutos',
+  'focus.statsSucceeded': 'Logradas',
+  'focus.statsFailed': 'Fallidas',
+  'focus.statsHint': 'Las sesiones se guardan solo en este teléfono. Rendirse cuenta como fallida.',
   'plural.days': { one: '{count} día', other: '{count} días' },
   'plural.points': { one: '{count} punto', other: '{count} puntos' },
   'plural.accounts': { one: '{count} cuenta', other: '{count} cuentas' },

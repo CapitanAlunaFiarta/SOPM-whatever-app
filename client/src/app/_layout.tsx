@@ -1,18 +1,21 @@
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 
 import { ServerWaking } from '@/components/ServerWaking';
 import { NotificationBridge } from '@/components/NotificationBridge';
-import { colors } from '@/components/theme';
+import { colors, scheme } from '@/components/theme';
 import { AppText, Button, IconButton, Loading } from '@/components/ui';
 import { I18nProvider, useI18n } from '@/i18n';
 import { AuthProvider, useAuth } from '@/lib/auth';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// Fundalul de sub ecrane (vizibil la tranziții și sub tastatură) e cel al temei alese.
+SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
 
 // Pe telefon, „fereastra în focus” = aplicația e în prim-plan: în fundal nu se mai interoghează serverul,
 // iar la revenire datele se reîmprospătează imediat (pe web, React Query urmărește singur fereastra).
@@ -44,10 +47,11 @@ const modalOptions = {
   headerLeft: () => <CloseButton />,
 };
 
+const baseTheme = scheme === 'light' ? DefaultTheme : DarkTheme;
 const navigationTheme = {
-  ...DarkTheme,
+  ...baseTheme,
   colors: {
-    ...DarkTheme.colors,
+    ...baseTheme.colors,
     primary: colors.cyan,
     background: colors.background,
     card: colors.surface,
@@ -65,7 +69,7 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ThemeProvider value={navigationTheme}>
-            <StatusBar style="light" />
+            <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
             <RootNavigator />
             <NotificationBridge />
           </ThemeProvider>

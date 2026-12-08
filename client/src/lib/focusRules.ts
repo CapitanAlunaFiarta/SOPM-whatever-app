@@ -52,3 +52,48 @@ export function formatRemaining(ms: number): string {
 export function newSession(taskId: number, taskTitle: string, minutes: number, apps: FocusApp[], now: number): FocusSession {
   return { taskId, taskTitle, minutes, startedAt: now, endsAt: now + minutes * 60_000, apps };
 }
+
+/** O sesiune încheiată, păstrată pe telefon pentru statistici. */
+export type FocusRecord = {
+  startedAt: number;
+  /** Cât a fost aleasă (15, 25, 45 sau 60) și câte minute ai stat concentrat până la final sau până a picat. */
+  minutes: number;
+  focusedMinutes: number;
+  result: 'succeeded' | 'failed' | 'gaveUp';
+};
+
+export type FocusWeek = { minutes: number; succeeded: number; failed: number; days: number[] };
+
+/** Ziua (miezul nopții, ora telefonului) unui moment. */
+function midnight(time: number): Date {
+  const day = new Date(time);
+  day.setHours(0, 0, 0, 0);
+  return day;
+}
+
+/**
+ * Săptămâna curentă (luni–duminică, ora telefonului): minutele de focus pe fiecare zi, totalul și câte sesiuni au
+ * reușit sau au picat (renunțarea se numără la picate).
+ */
+export function focusWeek(history: readonly FocusRecord[], now: number): FocusWeek {
+  const monday = midnight(now);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const week: FocusWeek = { minutes: 0, succeeded: 0, failed: 0, days: [0, 0, 0, 0, 0, 0, 0] };
+  for (const record of history) {
+    // Rotunjit: zilele de la trecerea la ora de vară/iarnă au 23 sau 25 de ore.
+    const day = Math.round((midnight(record.startedAt).getTime() - monday.getTime()) / 86_400_000);
+    if (day < 0 || day > 6) continue;
+    week.days[day] += record.focusedMinutes;
+    week.minutes += record.focusedMinutes;
+    if (record.result === 'succeeded') week.succeeded += 1;
+    else week.failed += 1;
+  }
+  return week;
+}
+
+/** Ce se păstrează când o sesiune se încheie. */
+export function focusRecord(session: FocusSession, result: FocusRecord['result'], now: number): FocusRecord {
+  const focusedMinutes = result === 'succeeded' ? session.minutes
+    : Math.min(session.minutes, Math.max(0, Math.floor((Math.min(now, session.endsAt) - session.startedAt) / 60_000)));
+  return { startedAt: session.startedAt, minutes: session.minutes, focusedMinutes, result };
+}

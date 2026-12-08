@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
-import type { FocusApp, FocusSession, OpenedApp } from './focusRules';
+import type { FocusApp, FocusRecord, FocusSession, OpenedApp } from './focusRules';
 import * as storage from './storage';
 
 /** Modulul nativ din client/modules/focus-guard (doar în aplicația de Android). */
@@ -19,6 +19,9 @@ export const focusAvailable = native != null;
 
 const SESSION_KEY = 'whatever.focus.session';
 const APPS_KEY = 'whatever.focus.apps';
+const HISTORY_KEY = 'whatever.focus.history';
+/** Destul pentru statisticile săptămânii; cele mai vechi se șterg. */
+const MAX_HISTORY = 100;
 
 export function hasUsageAccess(): boolean {
   try {
@@ -70,4 +73,16 @@ export async function saveSession(session: FocusSession): Promise<void> {
 
 export async function clearSession(): Promise<void> {
   await storage.removeItem(SESSION_KEY);
+}
+
+/** Sesiunile încheiate pe acest telefon (cele mai noi la final). */
+export async function focusHistory(): Promise<FocusRecord[]> {
+  return (await readJson<FocusRecord[]>(HISTORY_KEY)) ?? [];
+}
+
+/** Adaugă o sesiune încheiată și întoarce istoricul nou. */
+export async function recordFocus(record: FocusRecord): Promise<FocusRecord[]> {
+  const history = [...(await focusHistory()), record].slice(-MAX_HISTORY);
+  await storage.setItem(HISTORY_KEY, JSON.stringify(history));
+  return history;
 }

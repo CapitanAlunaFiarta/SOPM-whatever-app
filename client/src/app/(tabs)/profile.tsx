@@ -9,7 +9,8 @@ import { Avatar } from '@/components/Avatar';
 import { BadgeGrid } from '@/components/BadgeGrid';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { NotificationSettings } from '@/components/NotificationSettings';
-import { AppText, Badge, Banner, Button, Card, Row, Screen, StatTile, TextField } from '@/components/ui';
+import { setThemePreference, THEME_PREFERENCES, themePreference, type ThemePreference } from '@/components/theme';
+import { AppText, Badge, Banner, Button, Card, Row, Screen, Segmented, StatTile, TextField } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { errorMessage } from '@/lib/api';
 import { appBuild, appVersion, isNewerRelease, startUpdate, updateKind } from '@/lib/appVersion';
@@ -22,6 +23,8 @@ import {
 } from '@/lib/queries';
 import { shareJson } from '@/lib/share';
 import type { User } from '@/lib/types';
+
+const THEME_ICONS = { system: 'phone-portrait-outline', dark: 'moon-outline', light: 'sunny-outline' } as const;
 
 export default function ProfileScreen() {
   const { t, tp } = useI18n();
@@ -54,6 +57,13 @@ export default function ProfileScreen() {
         <AppText variant="heading">{t('language.title')}</AppText>
         <AppText variant="muted">{t('language.hint')}</AppText>
         <LanguagePicker />
+      </Card>
+      <Card>
+        <AppText variant="heading">{t('theme.title')}</AppText>
+        <Segmented<ThemePreference> value={themePreference}
+          onChange={(value) => { if (value !== themePreference) setThemePreference(value).catch(() => undefined); }}
+          options={THEME_PREFERENCES.map((value) => ({ value, label: t(`theme.${value}`), icon: THEME_ICONS[value] }))} />
+        <AppText variant="small">{t('theme.hint')}</AppText>
       </Card>
       <NotificationSettings />
       <BiometricsCard userId={current.id} />
