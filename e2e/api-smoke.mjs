@@ -1099,6 +1099,8 @@ async function main() {
   check('push: adminul primește notificare la un raport nou (în limba lui), cu link la panou', reportPush?.title === 'New report'
     && reportPush.body === `@${userB.username} reported the profile of @${userC.username}.` && reportPush.url === '/admin', reportPush);
   await call('POST', `${USER}/push/unsubscribe`, { token: adminToken, body: { endpoint: `http://localhost:8098${pathAdmin}` } });
+  const leftover = (await call('GET', `${USER}/admin/reports`, { token: adminToken })).json?.find((r) => r.reported === userC.username);
+  if (leftover) await call('POST', `${USER}/admin/reports/${leftover.id}/resolve`, { token: adminToken, body: {} });
   const unsubscribed = await call('POST', `${USER}/push/unsubscribe`, { token: tokenA, body: { endpoint: `http://localhost:8098${pathA}` } });
   const testWithout = await call('POST', `${USER}/push/test`, { token: tokenA });
   check('push: după dezabonare nu mai ai dispozitive (test → 409)', unsubscribed.json?.devices === 0 && testWithout.status === 409,

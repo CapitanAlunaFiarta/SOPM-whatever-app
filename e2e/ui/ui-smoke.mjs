@@ -880,7 +880,10 @@ if (ok) {
       await seen(`@${me.username}`);
       await seen('„Cumpără acum, reducere 90%!”');
       await seen(`@${me.username} a raportat contul @radu_${run}`);
-      await button('Închide raportul').click();
+      // Pot fi și alte rapoarte deschise (în CI rămân cele din testele API): închidem doar cardul cu mesajul nostru.
+      await visible(page.locator('div').filter({ hasText: '„Cumpără acum, reducere 90%!”' })
+        .filter({ has: page.getByRole('button', { name: 'Închide raportul' }) })).last()
+        .getByRole('button', { name: 'Închide raportul' }).click();
       await visible(page.getByText('„Cumpără acum, reducere 90%!”')).first().waitFor({ state: 'detached' });
       await eventually(async () => {
         if (await openReports() !== before - 1) throw new Error(`Tab-ul Admin nu a scăzut: ${await adminTab.innerText()}`);
