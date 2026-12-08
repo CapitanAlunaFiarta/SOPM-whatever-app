@@ -16,7 +16,11 @@ import { appBuild, appVersion, isNewerRelease, startUpdate, updateKind } from '@
 import { useAuth } from '@/lib/auth';
 import { disableBiometrics, enableBiometrics, getBiometricStatus } from '@/lib/biometrics';
 import { confirmAction } from '@/lib/dialogs';
-import { useAvatar, useChangePassword, useLatestRelease, useMe, useProfile, useUpdateBio } from '@/lib/queries';
+import {
+  exportMyData, useAvatar, useBlockAction, useBlocks, useChangePassword, useDeleteAccount, useLatestRelease, useMe, useProfile,
+  useUpdateBio,
+} from '@/lib/queries';
+import { shareJson } from '@/lib/share';
 import type { User } from '@/lib/types';
 
 export default function ProfileScreen() {
@@ -55,6 +59,8 @@ export default function ProfileScreen() {
       <BiometricsCard userId={current.id} />
       <PasswordCard />
       <UpdateCard />
+      <BlockedCard />
+      <AccountDataCard username={current.username} isAdmin={current.role === 'ADMIN'} />
       <Button variant="secondary" title={t('common.signOut')} icon="log-out-outline" onPress={async () => {
         if (await confirmAction(t('profile.signOutTitle'), t('profile.signOutText'), t('profile.signOutConfirm'))) await signOut();
       }} />
@@ -291,6 +297,89 @@ function PasswordCard() {
       <TextField label={t('password.current')} value={current} onChangeText={setCurrent} secureTextEntry autoComplete="current-password" />
       <TextField label={t('password.newLabel')} value={next} onChangeText={setNext} secureTextEntry autoComplete="new-password" />
       <Button variant="secondary" title={t('password.save')} icon="key-outline" loading={change.isPending} onPress={submit} />
+    </Card>
+  );
+}
+
+/** Cei pe care i-am blocat; de aici îi pot debloca. Cardul apare doar dacă am blocat pe cineva. */
+function BlockedCard() {
+  const { t } = useI18n();
+  const blocks = useBlocks();
+  const action = useBlockAction();
+  if (!blocks.data?.length) return null;
+  return (
+    <Card>
+      <AppText variant="heading">{t('block.listTitle')}</AppText>
+      {blocks.data.map((person) => (
+        <Row key={person.username} style={{ justifyContent: 'space-between' }}>
+          <Row gap={10} style={{ flex: 1 }}>
+            <Avatar username={person.username} name={person.fullName} version={person.avatarVersion} size={32} />
+            <View style={{ flex: 1 }}>
+              <AppText>{person.fullName}</AppText>
+              <AppText variant="muted">@{person.username}</AppText>
+            </View>
+          </Row>
+          <Button compact variant="ghost" title={t('block.unblock')}
+            onPress={() => action.mutate({ username: person.username, block: false })} />
+        </Row>
+      ))}
+    </Card>
+  );
+}
+
+/** Datele mele: le descarc (JSON) sau îmi șterg definitiv contul, confirmând cu parola. */
+function AccountDataCard({ username, isAdmin }: { username: string; isAdmin: boolean }) {
+  const { t } = useI18n();
+  const remove = useDeleteAccount();
+  const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const download = async () => {
+    setError(null);
+    setExporting(true);
+    try {
+      await shareJson(`whatever-${username}.json`, await exportMyData());
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setExporting(false);
+    }
+  };
+  const deleteAccount = async () => {
+    setError(null);
+    if (!password) {
+      setError(t('account.passwordNeeded'));
+      return;
+    }
+    if (!(await confirmAction(t('account.deleteConfirm'), t('account.deleteHint'), t('account.delete')))) return;
+    try {
+      await remove.mutateAsync(password);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  return (
+    <Card>
+      <AppText variant="heading">{t('account.title')}</AppText>
+      {error ? <Banner text={error} onClose={() => setError(null)} /> : null}
+      <AppText variant="muted">{t('account.exportHint')}</AppText>
+      <Button variant="secondary" icon="download-outline" title={t('account.export')} loading={exporting} onPress={download} />
+      {isAdmin ? null : deleting ? (
+        <>
+          <AppText variant="muted">{t('account.deleteHint')}</AppText>
+          <TextField label={t('account.password')} value={password} onChangeText={setPassword} secureTextEntry
+            autoComplete="current-password" />
+          <Row style={{ flexWrap: 'wrap' }}>
+            <Button variant="danger" icon="trash-outline" title={t('account.delete')} loading={remove.isPending} onPress={deleteAccount} />
+            <Button variant="ghost" title={t('common.cancel')} onPress={() => { setDeleting(false); setPassword(''); }} />
+          </Row>
+        </>
+      ) : (
+        <Button variant="ghost" icon="trash-outline" title={t('account.delete')} onPress={() => setDeleting(true)} />
+      )}
     </Card>
   );
 }

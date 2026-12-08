@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import {
-  ChatComposer, MessageMenu, MessageOptionsButton, MessageShell, ReactionChips, ReplyQuote, runMessageAction, useChatState,
+  ChatComposer, MessageMenu, MessageOptionsButton, MessageShell, ReactionChips, ReplyQuote, ReportDialog, runMessageAction,
+  useChatState,
 } from '@/components/ChatParts';
 import { JoinRequests, openProfile } from '@/components/JoinRequests';
 import { colors } from '@/components/theme';
@@ -144,7 +145,9 @@ export default function ActivityChatScreen() {
                 runMessageAction(t('card.actionFailed'), () => remove.mutateAsync(target.id));
                 if (state.replyTo?.id === target.id) state.clearReply();
               }
-            } : undefined} />
+            } : undefined}
+            onReport={target && !target.mine ? () => state.report({ kind: 'TASK', messageId: target.id }) : undefined} />
+          <ReportDialog target={state.reporting} onClose={state.closeReport} />
         </>
       )}
     </Screen>

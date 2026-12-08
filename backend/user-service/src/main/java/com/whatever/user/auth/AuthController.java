@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,10 +36,12 @@ public class AuthController {
     private final RefreshTokenService refreshTokens;
     private final PasswordResetService passwordReset;
     private final RateLimiter rateLimiter;
+    /** Câte conturi se pot crea pe oră de pe aceeași adresă IP (în CI testele creează mai multe). */
+    private final int registerLimit;
 
     public AuthController(JdbcTemplate db, UserRepository users, PasswordEncoder encoder, JwtService jwt,
                           RefreshTokenService refreshTokens, PasswordResetService passwordReset,
-                          RateLimiter rateLimiter) {
+                          RateLimiter rateLimiter, @Value("${app.register-limit-per-hour:10}") int registerLimit) {
         this.db = db;
         this.users = users;
         this.encoder = encoder;
@@ -46,6 +49,7 @@ public class AuthController {
         this.refreshTokens = refreshTokens;
         this.passwordReset = passwordReset;
         this.rateLimiter = rateLimiter;
+        this.registerLimit = registerLimit;
     }
 
     @GetMapping("/health")
@@ -72,7 +76,7 @@ public class AuthController {
 
     @PostMapping("/users/register")
     public Map<String, Object> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
-        rateLimiter.check("register-ip:" + RateLimiter.clientIp(http), 10, Duration.ofHours(1));
+        rateLimiter.check("register-ip:" + RateLimiter.clientIp(http), registerLimit, Duration.ofHours(1));
         String email = UserRepository.normalizeEmail(request.email());
         String username = request.username().trim().replaceFirst("^@", "");
         Integer taken = db.queryForObject("SELECT count(*) FROM users WHERE email = ? OR lower(username) = lower(?)",

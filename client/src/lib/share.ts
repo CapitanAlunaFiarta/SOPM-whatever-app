@@ -24,3 +24,19 @@ export async function shareText(message: string): Promise<'shared' | 'copied' | 
   const result = await Share.share({ message });
   return result.action === Share.dismissedAction ? 'dismissed' : 'shared';
 }
+
+/** Salvează un JSON: pe web se descarcă fișierul; pe telefon textul pleacă prin meniul de distribuire. */
+export async function shareJson(filename: string, data: unknown): Promise<void> {
+  const text = JSON.stringify(data, null, 2);
+  if (Platform.OS === 'web') {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
+  // shortcut: pe telefon datele pleacă ca text (fără fișier .json); dacă un cont ajunge prea mare, expo-file-system + expo-sharing.
+  await Share.share({ message: text, title: filename });
+}

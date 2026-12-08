@@ -7,7 +7,8 @@ import {
 import { useI18n } from '@/i18n';
 import { errorMessage } from '@/lib/api';
 import { showMessage } from '@/lib/dialogs';
-import { REACTIONS, type Reaction, type ReplyPreview } from '@/lib/types';
+import { useReport } from '@/lib/queries';
+import { REACTIONS, REPORT_REASONS, type Reaction, type ReplyPreview, type ReportTarget } from '@/lib/types';
 
 import { colors, radius } from './theme';
 import { Button, Card, IconButton, Row, TextField } from './ui';
@@ -22,11 +23,15 @@ export type ReplyTarget = { id: number; fullName: string; text: string };
 export function useChatState<T extends { id: number }>() {
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [menuFor, setMenuFor] = useState<T | null>(null);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const inputRef = useRef<TextInputInstance>(null);
   return {
     replyTo,
     menuFor,
     inputRef,
+    reporting,
+    report: (target: ReportTarget) => setReporting(target),
+    closeReport: () => setReporting(null),
     openMenu: (message: T) => setMenuFor(message),
     closeMenu: () => setMenuFor(null),
     reply: (target: ReplyTarget) => {
@@ -99,7 +104,7 @@ export function MessageOptionsButton({ name, onPress }: { name: string; onPress:
  * Meniul unui mesaj: cele 6 reacții (cea pusă de mine e marcată și a doua apăsare o scoate), „Răspunde” și,
  * dacă am voie, „Șterge mesajul”.
  */
-export function MessageMenu({ open, author, text, reactions, onClose, onReact, onReply, onDelete }: {
+export function MessageMenu({ open, author, text, reactions, onClose, onReact, onReply, onDelete, onReport }: {
   open: boolean;
   author: string;
   text: string;
@@ -108,6 +113,8 @@ export function MessageMenu({ open, author, text, reactions, onClose, onReact, o
   onReact?: (emoji: string) => void;
   onReply?: () => void;
   onDelete?: () => void;
+  /** Mesajele altora se pot raporta administratorului. */
+  onReport?: () => void;
 }) {
   const { t } = useI18n();
   const mine = reactions?.find((reaction) => reaction.mine)?.emoji;
@@ -141,6 +148,39 @@ export function MessageMenu({ open, author, text, reactions, onClose, onReact, o
           {onDelete ? (
             <Button variant="danger" icon="trash-outline" title={t('chat.deleteLabel')} onPress={() => { onClose(); onDelete(); }} />
           ) : null}
+          {onReport ? (
+            <Button variant="ghost" icon="flag-outline" title={t('report.message')} onPress={() => { onClose(); onReport(); }} />
+          ) : null}
+          <Button variant="ghost" title={t('common.cancel')} onPress={onClose} />
+        </Card>
+      </View>
+    </Modal>
+  );
+}
+
+/** Alegi motivul raportului; raportul (cu textul mesajului) ajunge la administrator. */
+export function ReportDialog({ target, onClose }: { target: ReportTarget | null; onClose: () => void }) {
+  const { t } = useI18n();
+  const report = useReport();
+  return (
+    <Modal visible={Boolean(target)} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} />
+        <Card style={styles.menu}>
+          <View style={{ gap: 2 }}>
+            <Text style={styles.menuAuthor} accessibilityRole="header">{t('report.title')}</Text>
+            <Text style={styles.menuText}>{t('report.why')}</Text>
+          </View>
+          {REPORT_REASONS.map((reason) => (
+            <Button key={reason} variant="secondary" title={t(`report.reason.${reason}`)} onPress={() => {
+              if (!target) return;
+              onClose();
+              runMessageAction(t('report.title'), async () => {
+                await report.mutateAsync({ target, reason });
+                showMessage(t('report.sentTitle'), t('report.sent'));
+              });
+            }} />
+          ))}
           <Button variant="ghost" title={t('common.cancel')} onPress={onClose} />
         </Card>
       </View>

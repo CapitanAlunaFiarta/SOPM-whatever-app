@@ -7,6 +7,7 @@
 // pentru codul de resetare când MAIL_PROVIDER=log), ADMIN_EMAIL, ADMIN_PASSWORD, USER_API, TASK_API
 // (prietenul din testul de grup e creat direct prin API).
 import { existsSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { crc32, deflateSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
@@ -64,6 +65,7 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 });
 const context = await browser.newContext({
+  acceptDownloads: true,
   viewport: { width: 390, height: 844 },
   locale: 'ro-RO',
   timezoneId: 'Europe/Bucharest',
@@ -598,6 +600,37 @@ if (ok) {
     await waitPath('/social');
   });
 
+  await step('siguranță: raportez un mesaj, blochez autorul (dispare din chat), apoi îl deblochez din Profil', async () => {
+    const spammer = {
+      fullName: 'Radu Spam', username: `radu_${run}`, email: `radu_${run}@ci.local`, password: 'parola-radu-foarte-sigura-1',
+    };
+    const { token } = await api('user', '/users/register', { body: spammer });
+    await api('user', '/chat', { token, body: { text: 'Cumpără acum, reducere 90%!' } });
+    await page.goto(`${BASE}/chat/community`);
+    await seen('Cumpără acum, reducere 90%!');
+    await visible(page.getByRole('button', { name: 'Opțiuni pentru mesajul lui Radu Spam' })).first().click();
+    await button('Raportează mesajul').click();
+    const before = dialogs.length;
+    await button('Spam sau reclame').click();
+    await expectDialog(before, /Raport trimis/);
+
+    await visible(page.getByRole('link', { name: 'Vezi profilul lui Radu Spam' })).first().click();
+    await waitPath(`/user/${spammer.username}`);
+    await button('Blochează').click();
+    await button('Deblochează').waitFor();
+    const hidden = await fetch(`${USER_API}/profiles/${me.username}`, { headers: { authorization: `Bearer ${token}` } });
+    if (hidden.status !== 404) throw new Error(`Cel blocat încă îmi vede profilul (${hidden.status})`);
+    await page.goto(`${BASE}/chat/community`);
+    await seen('Cine vine la alergare?');
+    if (await visible(page.getByText('Cumpără acum, reducere 90%!')).count()) throw new Error('Mesajul celui blocat se vede încă');
+
+    await page.goto(`${BASE}/profile`);
+    await seen('Utilizatori blocați');
+    await seen(`@${spammer.username}`);
+    await button('Deblochează').click();
+    await visible(page.getByText('Utilizatori blocați')).first().waitFor({ state: 'detached' });
+  });
+
   await step('invitație în comunitate: cineva cere să participe, organizatorul aprobă', async () => {
     await createTask('Tură de bicicletă', { category: 'Activitate fizică / sport' });
     const from = dialogs.length;
@@ -765,13 +798,40 @@ if (ok) {
 
   const admin = process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD;
   if (admin) {
-    await step('admin: vede contul nou în panou', async () => {
+    await step('admin: vede contul nou și raportul; închide raportul', async () => {
       await logout();
       await login(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
       await openTab('Admin', '/admin');
       await seen(`@${me.username}`);
+      await seen('„Cumpără acum, reducere 90%!”');
+      await seen(`@${me.username} a raportat contul @radu_${run}`);
+      await button('Închide raportul').click();
+      await visible(page.getByText('„Cumpără acum, reducere 90%!”')).first().waitFor({ state: 'detached' });
     });
   }
+
+  await step('datele mele: descarc JSON-ul, apoi îmi șterg contul cu parola', async () => {
+    const temp = { fullName: 'Ion Temporar', username: `ion_${run}`, email: `ion_${run}@ci.local`, password: 'parola-ion-foarte-sigura-1' };
+    await api('user', '/users/register', { body: temp });
+    await logout();
+    await login(temp.email, temp.password);
+    await openTab('Profil', '/profile');
+    const download = page.waitForEvent('download');
+    await button('Descarcă datele').click();
+    const file = await download;
+    const data = JSON.parse(await readFile(await file.path(), 'utf8'));
+    if (file.suggestedFilename() !== `whatever-${temp.username}.json` || data.account?.username !== temp.username) {
+      throw new Error(`Export greșit: ${file.suggestedFilename()} ${JSON.stringify(data).slice(0, 200)}`);
+    }
+    await button('Șterge contul').click();
+    await field('Parola ta').fill(temp.password);
+    await button('Șterge contul').click();
+    await waitPath('/login');
+    const again = await fetch(`${USER_API}/users/login`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: temp.email, password: temp.password }),
+    });
+    if (again.status !== 401) throw new Error(`Contul șters încă intră (${again.status})`);
+  });
 }
 
 await step('fără erori JavaScript în pagină', async () => {

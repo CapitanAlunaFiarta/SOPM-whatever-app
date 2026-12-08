@@ -200,7 +200,27 @@ export type ChatMessage = {
 
 /** Relația mea cu cineva: prieteni, cerere primită (INCOMING) sau trimisă (OUTGOING). */
 export type FriendStatus = 'FRIEND' | 'INCOMING' | 'OUTGOING';
-export type Relation = FriendStatus | 'NONE' | 'SELF';
+export type Relation = FriendStatus | 'NONE' | 'SELF' | 'BLOCKED';
+
+/** Cineva pe care l-am blocat (GET /api/blocks). */
+export type BlockedUser = { username: string; fullName: string; avatarVersion: number | null; blockedAt: string };
+
+export const REPORT_REASONS = ['SPAM', 'HARASSMENT', 'INAPPROPRIATE', 'OTHER'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+/** Ce raportez: un mesaj (din comunitate, privat sau din chatul unei activități) sau profilul cuiva. */
+export type ReportTarget = { kind: 'CHAT' | 'DIRECT' | 'TASK'; messageId: number } | { kind: 'USER'; username: string };
+/** Un raport deschis, în panoul administratorului. */
+export type AdminReport = {
+  id: number;
+  kind: ReportTarget['kind'];
+  reason: ReportReason;
+  text: string | null;
+  reporter: string;
+  reported: string | null;
+  reportedEmail: string | null;
+  messageExists: boolean;
+  createdAt: string;
+};
 
 export type Friend = {
   username: string;

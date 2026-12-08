@@ -4,6 +4,7 @@ import com.whatever.user.web.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
 import java.sql.Timestamp;
@@ -48,6 +49,22 @@ public class UserRepository {
 
     public Map<String, Object> require(String email) {
         return findByEmail(email).orElseThrow(() -> new ApiException(401, "Sesiune invalidă."));
+    }
+
+    public boolean hasBlocked(String blocker, String blocked) {
+        return Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS (SELECT 1 FROM user_blocks WHERE blocker_email = ? "
+                + "AND blocked_email = ?)", Boolean.class, blocker, blocked));
+    }
+
+    /**
+     * Șterge contul cu tot ce ține de el. Tabelele legate de users se golesc singure (ON DELETE CASCADE); mesajele din
+     * comunitate țin doar username-ul, așa că se șterg aici. Întoarce câte conturi s-au șters (0 sau 1).
+     */
+    @Transactional
+    public int delete(String email) {
+        findByEmail(email).ifPresent(user -> db.update("DELETE FROM chat_messages WHERE sender_username = ? AND sender_role <> 'SYSTEM'",
+                user.get("username")));
+        return db.update("DELETE FROM users WHERE email = ?", normalizeEmail(email));
     }
 
     /** Streak-ul afișat: dacă ultima zi cu activitate e mai veche decât ieri, streak-ul s-a rupt. */

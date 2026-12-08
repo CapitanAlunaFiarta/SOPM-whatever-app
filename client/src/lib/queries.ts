@@ -9,9 +9,9 @@ import { biometricTokenForTask } from './biometrics';
 import { localDate } from './dates';
 import { currentPosition } from './location';
 import type {
-  ActivityChat, ActivityDays, ActivityPreview, AdminUser, CalendarLink, CalendarMonth, ChatMessage, CompletionResult, Conversation,
+  ActivityChat, ActivityDays, ActivityPreview, AdminReport, AdminUser, BlockedUser, CalendarLink, CalendarMonth, ChatMessage, CompletionResult, Conversation,
   DirectMessage, DirectThread, Favor, FavorInput, FavorList, Friend, FriendStatus, LeaderboardEntry, Profile, Reaction, Recap, Session,
-  Task, TaskInput, TaskMessage, User,
+  ReportReason, ReportTarget, Task, TaskInput, TaskMessage, User,
 } from './types';
 
 export const keys = {
@@ -36,6 +36,8 @@ export const keys = {
   conversations: ['conversations'] as const,
   pushSettings: ['push-settings'] as const,
   direct: (username: string) => ['direct', username] as const,
+  blocks: ['blocks'] as const,
+  adminReports: ['admin-reports'] as const,
 };
 
 export function useMe() {
@@ -510,6 +512,66 @@ export function useFriendAction() {
       client.invalidateQueries({ queryKey: keys.profiles }),
       client.invalidateQueries({ queryKey: keys.favors }),
     ]),
+  });
+}
+
+/** Cei pe care i-am blocat. */
+export function useBlocks() {
+  const { status } = useAuth();
+  return useQuery({
+    queryKey: keys.blocks,
+    enabled: status === 'signedIn',
+    queryFn: () => request<BlockedUser[]>('user', '/blocks'),
+  });
+}
+
+/** Blochez (se șterge și prietenia) sau deblochez pe cineva. */
+export function useBlockAction() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ username, block }: { username: string; block: boolean }) =>
+      request('user', `/blocks/${encodeURIComponent(username)}`, { method: block ? 'POST' : 'DELETE' }),
+    onSuccess: () => Promise.all([keys.blocks, keys.friends, keys.profiles, keys.chat, keys.conversations, keys.favors]
+      .map((queryKey) => client.invalidateQueries({ queryKey }))),
+  });
+}
+
+/** Trimite administratorului un mesaj sau un profil raportat. */
+export function useReport() {
+  return useMutation({
+    mutationFn: ({ target, reason }: { target: ReportTarget; reason: ReportReason }) =>
+      request('user', '/reports', { method: 'POST', body: { ...target, reason } }),
+  });
+}
+
+export function useAdminReports(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.adminReports,
+    enabled,
+    queryFn: () => request<AdminReport[]>('user', '/admin/reports'),
+  });
+}
+
+/** Administratorul închide un raport, opțional ștergând mesajul raportat. */
+export function useResolveReport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, deleteMessage }: { id: number; deleteMessage: boolean }) =>
+      request('user', `/admin/reports/${id}/resolve`, { method: 'POST', body: { deleteMessage } }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: keys.adminReports }),
+      client.invalidateQueries({ queryKey: keys.chat })]),
+  });
+}
+
+/** Toate datele contului, așa cum le dă serverul (JSON). */
+export const exportMyData = () => request<Record<string, unknown>>('user', '/users/me/export');
+
+/** Șterge definitiv contul (cu parola), apoi închide sesiunea de pe dispozitiv. */
+export function useDeleteAccount() {
+  const { signOut } = useAuth();
+  return useMutation({
+    mutationFn: (password: string) => request('user', '/users/me/delete', { method: 'POST', body: { password } }),
+    onSuccess: () => signOut(),
   });
 }
 
