@@ -9,7 +9,7 @@ import { biometricTokenForTask } from './biometrics';
 import { localDate } from './dates';
 import { currentPosition } from './location';
 import type {
-  ActivityChat, ActivityDays, ActivityPreview, AdminReport, AdminUser, BlockedUser, CalendarLink, CalendarMonth, ChatMessage, CompletionResult, Conversation,
+  ActivityChat, ActivityDays, ActivityPreview, AdminReport, AdminUser, BlockedUser, Category, Challenge, CalendarLink, CalendarMonth, ChatMessage, CompletionResult, Conversation,
   DirectMessage, DirectThread, Favor, FavorInput, FavorList, Friend, FriendStatus, LeaderboardEntry, Profile, Reaction, Recap, Session,
   ReportReason, ReportTarget, Task, TaskInput, TaskMessage, User,
 } from './types';
@@ -38,6 +38,7 @@ export const keys = {
   direct: (username: string) => ['direct', username] as const,
   blocks: ['blocks'] as const,
   adminReports: ['admin-reports'] as const,
+  challenges: ['challenges'] as const,
 };
 
 export function useMe() {
@@ -252,6 +253,45 @@ export function useSaveTask() {
     mutationFn: ({ id, input }: { id?: number; input: TaskInput }) =>
       request<Task>('task', id ? `/tasks/${id}` : '/tasks', { method: id ? 'PUT' : 'POST', body: input }),
     onSuccess: refresh,
+  });
+}
+
+/** Bifez sau debifez un sub-pas; serverul întoarce activitatea, pusă direct în listă. */
+export function useToggleStep(taskId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (stepId: number) => request<Task>('task', `/tasks/${taskId}/steps/${stepId}`, { method: 'POST' }),
+    onSuccess: (task) => client.setQueryData<Task[]>(keys.tasks, (tasks) => tasks?.map((item) => (item.id === task.id ? task : item))),
+  });
+}
+
+/** Provocările mele din săptămâna asta și de săptămâna trecută (cu câștigătorii). */
+export function useChallenges() {
+  const { status } = useAuth();
+  return useQuery({
+    queryKey: keys.challenges,
+    enabled: status === 'signedIn',
+    queryFn: () => request<Challenge[]>('task', '/challenges'),
+  });
+}
+
+export function useCreateChallenge() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { title: string; category: Category | null; participants: string[] }) =>
+      request<Challenge>('task', '/challenges', { method: 'POST', body: input }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.challenges }),
+  });
+}
+
+/** Accept sau refuz invitația; „leave”: ies din provocare (organizatorul o șterge). */
+export function useChallengeAction() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: number; action: 'accept' | 'decline' | 'leave' }) => action === 'leave'
+      ? request('task', `/challenges/${id}`, { method: 'DELETE' })
+      : request('task', `/challenges/${id}/${action}`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.challenges }),
   });
 }
 

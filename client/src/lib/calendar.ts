@@ -1,5 +1,5 @@
 import { API_URLS } from './config';
-import { nextDay } from './recurrence';
+import { chosenWeekdays, nextDay } from './recurrence';
 import { APP_URL } from './share';
 import type { Task } from './types';
 
@@ -18,8 +18,18 @@ export function googleMapsUrl(latitude: number, longitude: number): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
 }
 
-type CalendarTask = Pick<Task, 'id' | 'title' | 'dueDate' | 'isRecurring' | 'repeatEvery' | 'repeatUnit' | 'requiresLocation'
-  | 'latitude' | 'longitude'> & { description?: string; nextOn?: string | null };
+type CalendarTask = Pick<Task, 'id' | 'title' | 'dueDate' | 'isRecurring' | 'repeatEvery' | 'repeatUnit' | 'repeatDays'
+  | 'requiresLocation' | 'latitude' | 'longitude'> & { description?: string; nextOn?: string | null };
+
+const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+/** Regula de repetare, ca în calendarul .ics de pe server (cu BYDAY la zilele alese). */
+export function repeatRule(task: Pick<Task, 'repeatEvery' | 'repeatUnit' | 'repeatDays'>): string {
+  const weekly = task.repeatUnit === 'WEEK';
+  const rule = `FREQ=${weekly ? 'WEEKLY' : 'DAILY'};INTERVAL=${Math.max(1, task.repeatEvery ?? 1)}`;
+  const days = weekly ? chosenWeekdays(task.repeatDays) : [];
+  return days.length ? `${rule};BYDAY=${days.map((day) => BYDAY[day]).join(',')}` : rule;
+}
 
 /**
  * Formularul „Adaugă în Google Calendar” completat cu activitatea: eveniment de o zi întreagă (activitățile nu au
@@ -36,7 +46,7 @@ export function googleCalendarUrl(task: CalendarTask, openLabel: string): string
   ];
   if (task.requiresLocation) params.push(['location', `${task.latitude.toFixed(6)},${task.longitude.toFixed(6)}`]);
   if (task.isRecurring) {
-    params.push(['recur', `RRULE:FREQ=${task.repeatUnit === 'WEEK' ? 'WEEKLY' : 'DAILY'};INTERVAL=${Math.max(1, task.repeatEvery ?? 1)}`]);
+    params.push(['recur', `RRULE:${repeatRule(task)}`]);
   }
   return `https://calendar.google.com/calendar/render?${params.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&')}`;
 }

@@ -18,7 +18,7 @@ class CalendarFeedTest {
     @Test
     void recurringActivityBecomesAnAllDayEventWithARule() {
         CalendarFeed.Event event = new CalendarFeed.Event(7, "Alergare, parc; seara", "Adu apă\nși prosop", LocalDate.of(2026, 12, 5),
-                true, 2, "WEEK", 45.6525, 25.5888, NOW, "https://whatever-app-unitbv.me/activity/7");
+                true, 2, "WEEK", 0, 45.6525, 25.5888, NOW, "https://whatever-app-unitbv.me/activity/7");
         String ics = CalendarFeed.render("Whatever — activitățile mele", "Deschide în Whatever", List.of(event), NOW);
 
         assertTrue(ics.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"));
@@ -37,19 +37,20 @@ class CalendarFeedTest {
     @Test
     void oneOffActivityHasNoRuleAndNoLocationWhenNotNeeded() {
         CalendarFeed.Event event = new CalendarFeed.Event(9, "Proiect", "", LocalDate.of(2026, 12, 1),
-                false, 1, "DAY", null, null, null, null);
+                false, 1, "DAY", 0, null, null, null, null);
         String ics = CalendarFeed.render("Whatever", "Deschide", List.of(event), NOW);
         assertFalse(ics.contains("RRULE"));
         assertFalse(ics.contains("GEO:"));
         assertFalse(ics.contains("DESCRIPTION"));
-        assertEquals("FREQ=DAILY;INTERVAL=1", CalendarFeed.rule(1, "DAY"));
+        assertEquals("FREQ=DAILY;INTERVAL=1", CalendarFeed.rule(1, "DAY", 0));
+        assertEquals("FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE,FR", CalendarFeed.rule(1, "WEEK", 1 | 4 | 16));
     }
 
     @Test
     void longLinesAreFoldedWithoutBreakingCharacters() {
         String title = "Ședință de învățat împreună pentru examenul de rețele — capitolele șapte, opt și nouă 🔥🔥";
         CalendarFeed.Event event = new CalendarFeed.Event(1, title, "", LocalDate.of(2026, 12, 1),
-                false, 1, "DAY", null, null, NOW, null);
+                false, 1, "DAY", 0, null, null, NOW, null);
         String ics = CalendarFeed.render("Whatever", "Deschide", List.of(event), NOW);
         for (String line : ics.split("\r\n")) {
             assertTrue(line.getBytes(StandardCharsets.UTF_8).length <= 75, line);

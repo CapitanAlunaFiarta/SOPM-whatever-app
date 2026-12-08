@@ -135,4 +135,28 @@ class TaskRulesTest {
         assertEquals("", TaskRules.description(null));
         assertEquals("Adu mingea", TaskRules.description("  Adu mingea \n"));
     }
+
+    @Test
+    void weekdayRepeatsComeBackOnTheChosenDays() {
+        int mondayWednesdayFriday = 1 | 4 | 16;
+        LocalDate friday = TODAY;
+        assertEquals(LocalDate.of(2026, 11, 30), TaskRules.nextDue(friday, 1, "WEEK", mondayWednesdayFriday));
+        assertEquals(friday, TaskRules.nextDue(LocalDate.of(2026, 11, 25), 1, "WEEK", mondayWednesdayFriday));
+        // La fiecare 2 săptămâni: după vinerea ultimei zile alese sare o săptămână.
+        assertEquals(LocalDate.of(2026, 12, 7), TaskRules.nextDue(friday, 2, "WEEK", mondayWednesdayFriday));
+        assertEquals(LocalDate.of(2026, 11, 30), TaskRules.onDays(LocalDate.of(2026, 11, 28), mondayWednesdayFriday));
+        assertEquals(friday, TaskRules.onDays(friday, 0));
+        assertEquals(friday.plusWeeks(1), TaskRules.nextDue(friday, 1, "WEEK", 0));
+        assertEquals(mondayWednesdayFriday, TaskRules.repeatDays(mondayWednesdayFriday, "WEEK"));
+        assertEquals(0, TaskRules.repeatDays(mondayWednesdayFriday, "DAY"));
+        assertThrows(ApiException.class, () -> TaskRules.repeatDays(128, "WEEK"));
+    }
+
+    @Test
+    void stepsAreTrimmedAndLimited() {
+        assertNull(TaskRules.steps(null));
+        assertEquals(List.of("Încălzire", "3 ture"), TaskRules.steps(Arrays.asList("  Încălzire ", "", null, "3 ture")));
+        assertThrows(ApiException.class, () -> TaskRules.steps(Collections.nCopies(21, "pas")));
+        assertThrows(ApiException.class, () -> TaskRules.steps(List.of("x".repeat(201))));
+    }
 }

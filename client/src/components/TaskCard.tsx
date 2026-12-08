@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useI18n, type PluralKey } from '@/i18n';
-import { isMember, type RepeatUnit, type Task } from '@/lib/types';
+import { chosenWeekdays } from '@/lib/recurrence';
+import { isMember, type Task } from '@/lib/types';
 
 import { CATEGORY_ICONS, isCategory } from './categories';
 import { JoinRequests } from './JoinRequests';
@@ -18,9 +19,13 @@ const STATUS_TONES: Record<Task['status'], Tone> = {
   Canceled: 'neutral',
 };
 
-/** „Zilnic”, „La fiecare 3 zile”, „Săptămânal”, „La fiecare 2 săptămâni”. */
-export function repeatLabel(tp: (key: PluralKey, count: number) => string, every = 1, unit: RepeatUnit = 'DAY'): string {
-  return tp(unit === 'WEEK' ? 'plural.everyWeeks' : 'plural.everyDays', Math.max(1, every));
+/** „Zilnic”, „La fiecare 3 zile”, „Săptămânal”, „La fiecare 2 săptămâni”, „Săptămânal · L, Mi, V”. */
+export function repeatLabel(t: (key: 'calendar.weekdays') => string, tp: (key: PluralKey, count: number) => string,
+                            { repeatEvery = 1, repeatUnit = 'DAY', repeatDays = 0 }: Pick<Task, 'repeatEvery' | 'repeatUnit' | 'repeatDays'>): string {
+  const label = tp(repeatUnit === 'WEEK' ? 'plural.everyWeeks' : 'plural.everyDays', Math.max(1, repeatEvery));
+  const days = repeatUnit === 'WEEK' ? chosenWeekdays(repeatDays) : [];
+  const names = t('calendar.weekdays').split(',');
+  return days.length ? `${label} · ${days.map((day) => names[day]).join(', ')}` : label;
 }
 
 /** Deschide ecranul cu detaliile activității (descriere, hartă, membri, Google Maps și Calendar). */
@@ -61,8 +66,12 @@ export function TaskCard({ task, compact }: { task: Task; compact?: boolean }) {
           <View style={styles.tags}>
             {task.isRecurring && (
               <Badge icon="repeat" tone="accent"
-                text={t('card.repeat', { label: repeatLabel(tp, task.repeatEvery, task.repeatUnit), count: task.streakCount })} />
+                text={t('card.repeat', { label: repeatLabel(t, tp, task), count: task.streakCount })} />
             )}
+            {task.steps?.length ? (
+              <Badge icon="list-outline" tone={task.steps.every((step) => step.done) ? 'success' : 'neutral'}
+                text={t('steps.progress', { done: task.steps.filter((step) => step.done).length, total: task.steps.length })} />
+            ) : null}
             {task.requiresLocation && <Badge text={t('card.gps', { radius: task.radius })} icon="location-outline" tone="info" />}
             {task.requiresBiometrics && <Badge text={t('bio.generic')} icon="finger-print" tone="accent" />}
             {task.description ? <Badge text={t('card.hasDescription')} icon="document-text-outline" /> : null}

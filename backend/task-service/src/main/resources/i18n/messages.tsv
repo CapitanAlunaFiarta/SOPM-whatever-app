@@ -111,3 +111,15 @@ Favor aprobat	Favor approved	Favor aprobado
 {0} a aprobat poza pentru „{1}”.	{0} approved the photo for “{1}”.	{0} aprobó la foto de «{1}».
 Poza a fost respinsă	Photo rejected	Foto rechazada
 {0} a respins poza pentru „{1}”.	{0} rejected the photo for “{1}”.	{0} rechazó la foto de «{1}».
+Zile de repetare invalide.	Invalid repeat days.	Días de repetición no válidos.
+O activitate poate avea cel mult 20 de pași, fiecare de cel mult 200 de caractere.	An activity can have at most 20 steps, each up to 200 characters.	Una actividad puede tener como máximo 20 pasos, cada uno de hasta 200 caracteres.
+Pasul nu există.	This step doesn't exist.	Este paso no existe.
+Poți provoca doar prieteni.	You can only challenge your friends.	Solo puedes retar a tus amigos.
+Alege cel puțin un prieten.	Choose at least one friend.	Elige al menos un amigo.
+O provocare poate avea cel mult 10 participanți.	A challenge can have at most 10 participants.	Un reto puede tener como máximo 10 participantes.
+Nu ai o invitație la această provocare.	You don't have an invitation to this challenge.	No tienes una invitación a este reto.
+Provocarea nu există.	This challenge doesn't exist.	Este reto no existe.
+Dă un nume provocării.	Give the challenge a name.	Ponle un nombre al reto.
+Numele provocării poate avea cel mult 80 de caractere.	The challenge name can have at most 80 characters.	El nombre del reto puede tener como máximo 80 caracteres.
+Provocare săptămânală	Weekly challenge	Reto semanal
+{0} te provoacă: „{1}”.	{0} challenges you: “{1}”.	{0} te reta: «{1}».

@@ -91,16 +91,20 @@ public class TaskService {
         validateLocation(request);
         String unit = TaskRules.repeatUnit(request.repeatUnit());
         int every = TaskRules.repeatEvery(request.repeatEvery(), unit);
+        int days = request.isRecurring() ? TaskRules.repeatDays(request.repeatDays(), unit) : 0;
+        List<String> steps = TaskRules.steps(request.steps());
         List<String> invited = inviteeEmails(user, TaskRules.invitedUsernames(request.participants(), request.friend()), null);
         Long id = db.queryForObject("INSERT INTO tasks(title, category, priority, status, is_recurring, requires_location, "
                         + "latitude, longitude, allowed_radius_meters, requires_biometrics, due_date, owner_email, shared_with_friend, "
-                        + "description, repeat_every, repeat_unit) "
-                        + "VALUES (?, ?, ?, 'Upcoming', ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?) RETURNING id",
+                        + "description, repeat_every, repeat_unit, repeat_days) "
+                        + "VALUES (?, ?, ?, 'Upcoming', ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?) RETURNING id",
                 Long.class,
                 request.title().trim(), TaskRules.category(request.category()), TaskRules.priority(request.priority()),
                 request.isRecurring(), request.requiresLocation(), request.latitude(), request.longitude(), request.radius(),
-                request.requiresBiometrics(), Date.valueOf(request.dueDate()), user.email(),
-                TaskRules.description(request.description()), every, unit);
+                // Cu zile alese, scadența trece pe prima dintre ele.
+                request.requiresBiometrics(), Date.valueOf(TaskRules.onDays(request.dueDate(), days)), user.email(),
+                TaskRules.description(request.description()), every, unit, days);
+        if (steps != null) syncSteps(id, steps);
         for (String email : invited) {
             db.update("INSERT INTO task_participants(task_id, user_email) VALUES (?, ?)", id, email);
         }
@@ -118,17 +122,21 @@ public class TaskService {
         // Clienții vechi nu știu de descriere și de interval: atunci rămân cele salvate.
         String unit = request.repeatUnit() == null ? String.valueOf(task.get("repeat_unit")) : TaskRules.repeatUnit(request.repeatUnit());
         int every = TaskRules.repeatEvery(request.repeatEvery() == null ? intValue(task.get("repeat_every")) : request.repeatEvery(), unit);
+        int days = request.isRecurring()
+                ? TaskRules.repeatDays(request.repeatDays() == null ? intValue(task.get("repeat_days")) : request.repeatDays(), unit) : 0;
+        List<String> steps = TaskRules.steps(request.steps());
         String description = request.description() == null
                 ? String.valueOf(task.get("description") == null ? "" : task.get("description"))
                 : TaskRules.description(request.description());
         List<String> invited = inviteeEmails(user, TaskRules.invitedUsernames(request.participants(), request.friend()), id);
         db.update("UPDATE tasks SET title = ?, category = ?, priority = ?, is_recurring = ?, due_date = ?, "
                         + "requires_location = ?, latitude = ?, longitude = ?, allowed_radius_meters = ?, requires_biometrics = ?, "
-                        + "description = ?, repeat_every = ?, repeat_unit = ?, updated_at = now() WHERE id = ?",
+                        + "description = ?, repeat_every = ?, repeat_unit = ?, repeat_days = ?, updated_at = now() WHERE id = ?",
                 request.title().trim(), TaskRules.category(request.category()), TaskRules.priority(request.priority()),
-                request.isRecurring(), Date.valueOf(request.dueDate()), request.requiresLocation(),
+                request.isRecurring(), Date.valueOf(TaskRules.onDays(request.dueDate(), days)), request.requiresLocation(),
                 request.latitude(), request.longitude(), request.radius(), request.requiresBiometrics(),
-                description, every, unit, id);
+                description, every, unit, days, id);
+        if (steps != null) syncSteps(id, steps);
         // Clienții vechi trimit doar „friend” (un singur prieten): atunci doar adăugăm, nu scoatem pe nimeni.
         List<String> newlyInvited = syncParticipants(id, invited, request.participants() != null);
         push.notify(newlyInvited, PushService.Kind.INVITATIONS, Notes.invite(nameOf(user.email()), request.title().trim(), id));
@@ -435,6 +443,7 @@ public class TaskService {
         details.put("isRecurring", Boolean.TRUE.equals(task.get("is_recurring")));
         details.put("repeatEvery", Math.max(1, intValue(task.get("repeat_every"))));
         details.put("repeatUnit", task.get("repeat_unit") == null ? "DAY" : task.get("repeat_unit"));
+        details.put("repeatDays", intValue(task.get("repeat_days")));
         details.put("requiresLocation", Boolean.TRUE.equals(task.get("requires_location")));
         // Textul e pentru aplicațiile vechi; cele noi afișează un card tradus din payload.
         String text = "📣 Vă invit la „" + task.get("title") + "” (" + due + "). Cereți să participați din Whatever.";
@@ -495,6 +504,7 @@ public class TaskService {
             preview.put("isRecurring", Boolean.TRUE.equals(row.get("is_recurring")));
             preview.put("repeatEvery", Math.max(1, intValue(row.get("repeat_every"))));
             preview.put("repeatUnit", row.get("repeat_unit") == null ? "DAY" : row.get("repeat_unit"));
+            preview.put("repeatDays", intValue(row.get("repeat_days")));
             // Descrierea face parte din invitație; locația exactă o văd doar membrii.
             preview.put("description", row.get("description") == null ? "" : row.get("description"));
             preview.put("priority", row.get("priority"));
@@ -649,7 +659,8 @@ public class TaskService {
      * Rândul activității trebuie să fie deja blocat în tranzacția curentă.
      */
     private void settle(long id) {
-        Map<String, Object> task = db.queryForMap("SELECT status, is_recurring, due_date, repeat_every, repeat_unit FROM tasks WHERE id = ?", id);
+        Map<String, Object> task = db.queryForMap("SELECT status, is_recurring, due_date, repeat_every, repeat_unit, repeat_days "
+                + "FROM tasks WHERE id = ?", id);
         if (!"Upcoming".equals(task.get("status"))) return;
         Integer pending = db.queryForObject("SELECT count(*) FROM task_participants WHERE task_id = ? AND status = 'INVITED'",
                 Integer.class, id);
@@ -669,9 +680,12 @@ public class TaskService {
         // Revine la N zile/săptămâni după ziua în care au confirmat toți (zilnic = mâine).
         LocalDate due = localDate(task.get("due_date"));
         if (due == null || !due.isAfter(today)) {
-            LocalDate next = TaskRules.nextDue(today, intValue(task.get("repeat_every")), String.valueOf(task.get("repeat_unit")));
+            LocalDate next = TaskRules.nextDue(today, intValue(task.get("repeat_every")), String.valueOf(task.get("repeat_unit")),
+                    intValue(task.get("repeat_days")));
             db.update("UPDATE tasks SET streak_count = streak_count + 1, due_date = ?, updated_at = now() WHERE id = ?",
                     Date.valueOf(next), id);
+            // Data viitoare checklist-ul pornește de la zero.
+            db.update("UPDATE task_steps SET done_at = NULL, done_by = NULL WHERE task_id = ?", id);
         }
     }
 
@@ -723,6 +737,35 @@ public class TaskService {
             if (!emails.contains(found.get(0))) emails.add(found.get(0));
         }
         return emails;
+    }
+
+    /** Un membru bifează sau debifează un sub-pas cât timp activitatea e activă. */
+    @Transactional
+    public Map<String, Object> toggleStep(AuthUser user, long id, long stepId) {
+        Map<String, Object> task = lockTask(id);
+        requireMember(task, user);
+        if (!"Upcoming".equals(task.get("status"))) throw new ApiException(409, "Doar activitățile active pot fi editate.");
+        int updated = db.update("UPDATE task_steps SET done_by = CASE WHEN done_at IS NULL THEN ? END, "
+                + "done_at = CASE WHEN done_at IS NULL THEN now() END WHERE id = ? AND task_id = ?", user.email(), stepId, id);
+        if (updated == 0) throw new ApiException(404, "Pasul nu există.");
+        return find(id, user);
+    }
+
+    /** Păstrează pașii cu același titlu (și bifa lor), adaugă pașii noi, îi șterge pe cei scoși și pune ordinea nouă. */
+    private void syncSteps(long id, List<String> titles) {
+        List<Map<String, Object>> existing = new ArrayList<>(db.queryForList(
+                "SELECT id, title FROM task_steps WHERE task_id = ? ORDER BY position, id", id));
+        for (int position = 0; position < titles.size(); position++) {
+            String title = titles.get(position);
+            Map<String, Object> same = existing.stream().filter(row -> title.equals(row.get("title"))).findFirst().orElse(null);
+            if (same == null) {
+                db.update("INSERT INTO task_steps(task_id, position, title) VALUES (?, ?, ?)", id, position, title);
+            } else {
+                existing.remove(same);
+                db.update("UPDATE task_steps SET position = ? WHERE id = ?", position, same.get("id"));
+            }
+        }
+        existing.forEach(row -> db.update("DELETE FROM task_steps WHERE id = ?", row.get("id")));
     }
 
     private void requireMember(Map<String, Object> task, AuthUser user) {
@@ -802,11 +845,24 @@ public class TaskService {
                     requests.computeIfAbsent(longValue(row.get("task_id")), key -> new ArrayList<>()).add(request);
                 });
 
+        Map<Long, List<Map<String, Object>>> steps = new HashMap<>();
+        db.queryForList("SELECT id, task_id, title, done_at FROM task_steps WHERE task_id IN (" + in + ") "
+                        + "ORDER BY task_id, position, id", ids)
+                .forEach(row -> {
+                    Map<String, Object> step = new LinkedHashMap<>();
+                    step.put("id", row.get("id"));
+                    step.put("title", row.get("title"));
+                    step.put("done", row.get("done_at") != null);
+                    steps.computeIfAbsent(longValue(row.get("task_id")), key -> new ArrayList<>()).add(step);
+                });
+
         return rows.stream().map(row -> {
             long id = longValue(row.get("id"));
             boolean owner = user.email().equals(row.get("owner_email"));
-            return view(row, user, today, participants.getOrDefault(id, List.of()), lastDone.getOrDefault(id, Map.of()),
+            Map<String, Object> task = view(row, user, today, participants.getOrDefault(id, List.of()), lastDone.getOrDefault(id, Map.of()),
                     messageCounts.getOrDefault(id, 0), owner ? requests.getOrDefault(id, List.of()) : List.of());
+            task.put("steps", steps.getOrDefault(id, List.of()));
+            return task;
         }).toList();
     }
 
@@ -865,6 +921,7 @@ public class TaskService {
         task.put("isRecurring", recurring);
         task.put("repeatEvery", Math.max(1, intValue(row.get("repeat_every"))));
         task.put("repeatUnit", row.get("repeat_unit") == null ? "DAY" : row.get("repeat_unit"));
+        task.put("repeatDays", intValue(row.get("repeat_days")));
         // O activitate recurentă care revine mai târziu (ex. săptămâna viitoare) nu se poate confirma până atunci.
         task.put("nextOn", recurring && due != null && due.isAfter(today) ? due.toString() : null);
         task.put("description", row.get("description") == null ? "" : row.get("description"));

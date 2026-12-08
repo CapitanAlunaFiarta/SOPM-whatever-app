@@ -47,6 +47,10 @@ export type Task = {
   /** La câte zile/săptămâni revine (1 = zilnic / săptămânal). Serverele vechi nu le trimit. */
   repeatEvery?: number;
   repeatUnit?: RepeatUnit;
+  /** La repetarea săptămânală: zilele în care revine (luni = 1, marți = 2, … duminică = 64); 0 = oricare. */
+  repeatDays?: number;
+  /** Sub-pașii (checklist), în ordine; îi bifează orice membru. */
+  steps?: TaskStep[];
   /** Recurentă care revine mai târziu: ziua din care se poate confirma din nou (altfel null). */
   nextOn?: string | null;
   /** Textul mai lung de pe ecranul de detalii. */
@@ -164,7 +168,12 @@ export type TaskInput = {
   requiresBiometrics: boolean;
   /** Usernamele prietenilor invitați (cei care au refuzat și nu mai sunt aleși rămân „refuzat”). */
   participants: string[];
+  repeatDays: number;
+  /** Titlurile sub-pașilor, în ordine (pașii cu același titlu își păstrează bifa la editare). */
+  steps: string[];
 };
+
+export type TaskStep = { id: number; title: string; done: boolean };
 
 export type CompletionResult = {
   task: Task;
@@ -179,7 +188,7 @@ export type ChatKind = 'TEXT' | 'STREAK' | 'ACTIVITY' | 'UPDATE';
 export type StreakPayload = { streak: number; points: number };
 export type ActivityPayload = {
   taskId: number; title: string; category: Category; dueDate: string; isRecurring: boolean; requiresLocation: boolean;
-  repeatEvery?: number; repeatUnit?: RepeatUnit;
+  repeatEvery?: number; repeatUnit?: RepeatUnit; repeatDays?: number;
 };
 export type UpdatePayload = { version: string; build?: number; url?: string };
 
@@ -280,6 +289,7 @@ export type ActivityPreview = {
   isRecurring: boolean;
   repeatEvery?: number;
   repeatUnit?: RepeatUnit;
+  repeatDays?: number;
   /** Descrierea face parte din invitație (locația exactă o văd doar membrii). */
   description?: string;
   priority?: Priority;
@@ -388,3 +398,22 @@ export type FavorInput = {
 export const favorNeedsMe = (favor: Favor) =>
   (favor.role === 'DOER' && (favor.status === 'REQUESTED' || favor.status === 'ACCEPTED'))
   || (favor.role === 'REQUESTER' && favor.status === 'SUBMITTED');
+
+/** O provocare săptămânală între prieteni (GET /api/challenges). */
+export type ChallengeMember = {
+  username: string; fullName: string; avatarVersion: number | null; status: 'INVITED' | 'ACCEPTED'; score: number;
+};
+export type Challenge = {
+  id: number;
+  title: string;
+  /** null = toate activitățile contează. */
+  category: Category | null;
+  weekStart: string;
+  weekEnd: string;
+  finished: boolean;
+  ownerUsername: string;
+  ownerName: string;
+  myStatus: 'OWNER' | 'ACCEPTED' | 'INVITED';
+  members: ChallengeMember[];
+  winners: string[];
+};

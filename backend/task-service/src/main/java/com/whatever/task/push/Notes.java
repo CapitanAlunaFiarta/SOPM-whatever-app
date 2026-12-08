@@ -27,11 +27,13 @@ public final class Notes {
     public static final String FAVOR_APPROVED = "{0} a aprobat poza pentru „{1}”.";
     public static final String FAVOR_REJECTED_TITLE = "Poza a fost respinsă";
     public static final String FAVOR_REJECTED = "{0} a respins poza pentru „{1}”.";
+    public static final String CHALLENGE_TITLE = "Provocare săptămânală";
+    public static final String CHALLENGE = "{0} te provoacă: „{1}”.";
     /** Șabloanele care trebuie să aibă traducere (verificat în teste). */
     public static final List<String> TRANSLATED = List.of(INVITE_TITLE, INVITE, INVITE_ACCEPTED_TITLE, INVITE_ACCEPTED,
             JOIN_REQUEST_TITLE, JOIN_REQUEST, JOIN_APPROVED_TITLE, JOIN_APPROVED, FAVOR_ASKED_TITLE, FAVOR_ASKED,
             FAVOR_ACCEPTED_TITLE, FAVOR_ACCEPTED, FAVOR_DECLINED_TITLE, FAVOR_DECLINED, FAVOR_PHOTO_TITLE, FAVOR_PHOTO,
-            FAVOR_APPROVED_TITLE, FAVOR_APPROVED, FAVOR_REJECTED_TITLE, FAVOR_REJECTED);
+            FAVOR_APPROVED_TITLE, FAVOR_APPROVED, FAVOR_REJECTED_TITLE, FAVOR_REJECTED, CHALLENGE_TITLE, CHALLENGE);
 
     private Notes() {
     }
@@ -75,6 +77,12 @@ public final class Notes {
 
     public static PushService.Note favorPhoto(String name, String favor) {
         return favor(FAVOR_PHOTO_TITLE, FAVOR_PHOTO, name, favor);
+    }
+
+    /** Invitația la o provocare săptămânală (se deschide clasamentul, unde sunt provocările). */
+    public static PushService.Note challenge(String name, String title, long id) {
+        return new PushService.Note(CHALLENGE_TITLE, List.of(), CHALLENGE, List.of(name, title), "/social?section=leaderboard",
+                "challenge-" + id, false);
     }
 
     public static PushService.Note favorReviewed(String name, String favor, boolean approved) {

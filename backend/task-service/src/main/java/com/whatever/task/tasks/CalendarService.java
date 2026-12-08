@@ -156,6 +156,7 @@ public class CalendarService {
                             row.get("description") == null ? "" : String.valueOf(row.get("description")),
                             TaskService.localDate(row.get("due_date")), recurring,
                             TaskService.intValue(row.get("repeat_every")), String.valueOf(row.get("repeat_unit")),
+                            TaskService.intValue(row.get("repeat_days")),
                             located ? TaskService.doubleValue(row.get("latitude")) : null,
                             located ? TaskService.doubleValue(row.get("longitude")) : null,
                             updated, publicUrl + "/activity/" + row.get("id"));
