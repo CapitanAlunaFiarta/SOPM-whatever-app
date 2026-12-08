@@ -1,5 +1,7 @@
 package com.whatever.user.social;
 
+import com.whatever.user.push.Notes;
+import com.whatever.user.push.PushService;
 import com.whatever.user.security.AuthUser;
 import com.whatever.user.users.UserRepository;
 import com.whatever.user.web.ApiException;
@@ -36,11 +38,13 @@ public class SafetyController {
     private final JdbcTemplate db;
     private final UserRepository users;
     private final RateLimiter rateLimiter;
+    private final PushService push;
 
-    public SafetyController(JdbcTemplate db, UserRepository users, RateLimiter rateLimiter) {
+    public SafetyController(JdbcTemplate db, UserRepository users, RateLimiter rateLimiter, PushService push) {
         this.db = db;
         this.users = users;
         this.rateLimiter = rateLimiter;
+        this.push = push;
     }
 
     /** Utilizatorii blocați de mine (cei mai recenți primii). */
@@ -72,6 +76,10 @@ public class SafetyController {
                 + "AND ((t.owner_email = ? AND p.user_email = ?) OR (t.owner_email = ? AND p.user_email = ?))", me, other, other, me);
         db.update("DELETE FROM task_join_requests j USING tasks t WHERE j.task_id = t.id AND j.status = 'PENDING' "
                 + "AND ((t.owner_email = ? AND j.user_email = ?) OR (t.owner_email = ? AND j.user_email = ?))", me, other, other, me);
+        // Favorurile în desfășurare se anulează (fără prietenie nu mai pot fi făcute sau aprobate); datoriile nu se schimbă.
+        db.update("UPDATE favors SET status = 'CANCELED', responded_at = COALESCE(responded_at, now()) "
+                + "WHERE status IN ('REQUESTED', 'ACCEPTED', 'SUBMITTED') "
+                + "AND ((requester_email = ? AND doer_email = ?) OR (requester_email = ? AND doer_email = ?))", me, other, other, me);
         return Map.of("status", FriendController.BLOCKED);
     }
 
@@ -110,12 +118,21 @@ public class SafetyController {
         }
         Object author = found.get(0).get("author");
         if (me.equals(author)) throw new ApiException(400, "Nu îți poți raporta propriile mesaje.");
-        db.update("INSERT INTO reports(reporter_email, reported_email, kind, message_id, message_text, reason) "
+        int added = db.update("INSERT INTO reports(reporter_email, reported_email, kind, message_id, message_text, reason) "
                         + "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
                 me, new SqlParameterValue(Types.VARCHAR, author), request.kind(),
                 new SqlParameterValue(Types.BIGINT, "USER".equals(request.kind()) ? null : request.messageId()),
                 new SqlParameterValue(Types.VARCHAR, found.get(0).get("text")), request.reason());
+        if (added > 0) {
+            // Rapoartele ajung la administrator indiferent de tipurile de notificări alese de el.
+            push.notify(db.queryForList("SELECT email FROM users WHERE role = 'ADMIN' AND email <> ?", String.class, me), null,
+                    Notes.report(usernameOf(me), author == null ? "?" : usernameOf(String.valueOf(author)), "USER".equals(request.kind())));
+        }
         return Map.of("ok", true, "message", "Mulțumim! Administratorul va verifica raportul.");
+    }
+
+    private String usernameOf(String email) {
+        return users.findByEmail(email).map(user -> String.valueOf(user.get("username"))).orElse("?");
     }
 
     private String emailOf(String username) {

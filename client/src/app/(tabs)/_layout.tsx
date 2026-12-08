@@ -7,6 +7,7 @@ import type { IconName } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { useBadges } from '@/lib/badges';
+import { useAdminReports } from '@/lib/queries';
 
 function icon(name: IconName) {
   return function TabIcon({ color, size }: { color: ColorValue; size: number }) {
@@ -21,6 +22,8 @@ export default function TabsLayout() {
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   const badges = useBadges();
+  // Adminul vede pe tab câte rapoarte așteaptă.
+  const reports = useAdminReports(user?.role === 'ADMIN');
   // Numărul de pe tab: ce așteaptă după tine (peste 9 apare „9+”).
   const badge = (count: number) => (count > 0 ? (count > 9 ? '9+' : count) : undefined);
 
@@ -50,6 +53,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="admin" options={{
         title: t('tabs.admin'),
         tabBarIcon: icon('shield-checkmark-outline'),
+        tabBarBadge: badge(reports.data?.length ?? 0),
         href: user?.role === 'ADMIN' ? undefined : null,
       }} />
     </Tabs>

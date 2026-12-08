@@ -811,6 +811,7 @@ async function main() {
   const filMessage = (await call('GET', `${USER}/chat`, { token: tokenA })).json?.find((m) => m.text === `Mesaj de la Fil ${run}`);
   const eTrip = await call('POST', `${TASK}/tasks`, { token: tokenE, body: baseTask({ title: 'Plimbare', dueDate: tomorrow }) });
   await call('POST', `${TASK}/tasks/${eTrip.json?.id}/share`, { token: tokenE });
+  const fAsksFavor = await call('POST', `${TASK}/favors`, { token: tokenF, body: favorBody(userE.username, 'Împrumută-mi bicicleta') });
   const blockSelf = await call('POST', `${USER}/blocks/${userE.username}`, { token: tokenE });
   const blockF = await call('POST', `${USER}/blocks/@${userF.username}`, { token: tokenE });
   const eBlocks = await call('GET', `${USER}/blocks`, { token: tokenE });
@@ -830,6 +831,9 @@ async function main() {
     !fFriends.some((f) => f.username === userE.username) && fWrites.status === 403 && fAsks.status === 404 && fJoins.status === 404,
     [fFriends, fWrites.status, fAsks.status, fJoins.status]);
   check('blocare: cine a blocat primește 409 dacă trimite el cererea', eAsks.status === 409, eAsks);
+  const favorAfterBlock = (await call('GET', `${TASK}/favors`, { token: tokenE })).json?.favors?.find((f) => f.id === fAsksFavor.json?.id);
+  check('blocare: favorul cerut înainte se anulează', fAsksFavor.status === 200 && favorAfterBlock?.status === 'CANCELED',
+    [fAsksFavor.status, favorAfterBlock]);
   const eChat = (await call('GET', `${USER}/chat`, { token: tokenE })).json ?? [];
   check('blocare: E nu mai vede mesajele lui F în comunitate (A le vede)', Boolean(filMessage)
     && !eChat.some((m) => m.senderUsername === userF.username), filMessage);
@@ -870,6 +874,7 @@ async function main() {
   check('export: JSON cu datele mele, ca fișier, fără parolă', exportF.status === 200
     && /attachment/.test(exportF.headers.get('content-disposition') || '') && exportF.json?.account?.username === userF.username
     && exportF.json.communityMessages?.some((m) => m.text === `Încă un mesaj de la Fil ${run}`) && Array.isArray(exportF.json.activities)
+    && Array.isArray(exportF.json.activitySteps) && Array.isArray(exportF.json.challenges)
     && !/password|refresh/i.test(exportF.text), exportF.text.slice(0, 400));
   const deleteWrong = await call('POST', `${USER}/users/me/delete`, { token: tokenF, body: { password: 'nu-e-parola-mea-123' } });
   const deleteAdmin = await call('POST', `${USER}/users/me/delete`, { token: adminToken, body: { password: ADMIN_PASSWORD } });
@@ -1081,6 +1086,19 @@ async function main() {
   const invitePush = inviteDelivery ? decryptPush(inviteDelivery.body, browserA, authA).message : null;
   check('push: invitația trimisă de task-service ajunge la A, tradusă', pushTask.status === 200 && invitePush?.title === 'Activity invitation'
     && invitePush.body === `${userB.fullName} invited you to “Fotbal duminică”.` && invitePush.url === `/activity/${pushTask.json?.id}`, invitePush);
+  const browserAdmin = createECDH('prime256v1');
+  browserAdmin.generateKeys();
+  const authAdmin = randomBytes(16);
+  const pathAdmin = `/push/${run}/admin`;
+  await call('POST', `${USER}/push/subscriptions`, { token: adminToken, body: { endpoint: `http://localhost:8098${pathAdmin}`,
+    keys: { p256dh: browserAdmin.getPublicKey().toString('base64url'), auth: authAdmin.toString('base64url') }, language: 'en' } });
+  mark = pushes.length;
+  await call('POST', `${USER}/reports`, { token: tokenB, body: { kind: 'USER', username: userC.username, reason: 'SPAM' } });
+  const reportDelivery = await waitPush(pathAdmin, mark);
+  const reportPush = reportDelivery ? decryptPush(reportDelivery.body, browserAdmin, authAdmin).message : null;
+  check('push: adminul primește notificare la un raport nou (în limba lui), cu link la panou', reportPush?.title === 'New report'
+    && reportPush.body === `@${userB.username} reported the profile of @${userC.username}.` && reportPush.url === '/admin', reportPush);
+  await call('POST', `${USER}/push/unsubscribe`, { token: adminToken, body: { endpoint: `http://localhost:8098${pathAdmin}` } });
   const unsubscribed = await call('POST', `${USER}/push/unsubscribe`, { token: tokenA, body: { endpoint: `http://localhost:8098${pathA}` } });
   const testWithout = await call('POST', `${USER}/push/test`, { token: tokenA });
   check('push: după dezabonare nu mai ai dispozitive (test → 409)', unsubscribed.json?.devices === 0 && testWithout.status === 409,

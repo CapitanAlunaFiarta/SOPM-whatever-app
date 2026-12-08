@@ -87,3 +87,6 @@ Alege un motiv.	Choose a reason.	Elige un motivo.
 Raportul nu există.	This report doesn't exist.	Esta denuncia no existe.
 Parola este incorectă.	The password is incorrect.	La contraseña es incorrecta.
 Scrie parola ca să confirmi.	Enter your password to confirm.	Escribe tu contraseña para confirmar.
+Raport nou	New report	Nueva denuncia
+@{0} a raportat un mesaj de la @{1}.	@{0} reported a message from @{1}.	@{0} denunció un mensaje de @{1}.
+@{0} a raportat profilul @{1}.	@{0} reported the profile of @{1}.	@{0} denunció el perfil de @{1}.

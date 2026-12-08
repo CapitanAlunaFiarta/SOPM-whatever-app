@@ -20,8 +20,8 @@ export const focusAvailable = native != null;
 const SESSION_KEY = 'whatever.focus.session';
 const APPS_KEY = 'whatever.focus.apps';
 const HISTORY_KEY = 'whatever.focus.history';
-/** Destul pentru statisticile săptămânii; cele mai vechi se șterg. */
-const MAX_HISTORY = 100;
+/** Destul pentru statisticile săptămânii; cele mai vechi se șterg (valoarea rămâne de câțiva KB în Keystore). */
+const MAX_HISTORY = 50;
 
 export function hasUsageAccess(): boolean {
   try {
@@ -80,9 +80,12 @@ export async function focusHistory(): Promise<FocusRecord[]> {
   return (await readJson<FocusRecord[]>(HISTORY_KEY)) ?? [];
 }
 
-/** Adaugă o sesiune încheiată și întoarce istoricul nou. */
+/**
+ * Adaugă o sesiune încheiată și întoarce istoricul nou. Dacă telefonul refuză salvarea, statisticile o arată până
+ * la ieșirea din ecran, iar sesiunea se încheie normal.
+ */
 export async function recordFocus(record: FocusRecord): Promise<FocusRecord[]> {
   const history = [...(await focusHistory()), record].slice(-MAX_HISTORY);
-  await storage.setItem(HISTORY_KEY, JSON.stringify(history));
+  await storage.setItem(HISTORY_KEY, JSON.stringify(history)).catch(() => undefined);
   return history;
 }

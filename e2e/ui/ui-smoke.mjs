@@ -866,12 +866,20 @@ if (ok) {
     await step('admin: vede contul nou și raportul; închide raportul', async () => {
       await logout();
       await login(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+      // Pe tab-ul Admin apare câte rapoarte așteaptă (aici: mesajul raportat mai devreme).
+      const adminTab = visible(page.getByRole('tab', { name: /Admin/ })).first();
+      await eventually(async () => {
+        if (!/\b1\b/.test(await adminTab.innerText())) throw new Error(`Tab-ul Admin nu arată raportul: ${await adminTab.innerText()}`);
+      });
       await openTab('Admin', '/admin');
       await seen(`@${me.username}`);
       await seen('„Cumpără acum, reducere 90%!”');
       await seen(`@${me.username} a raportat contul @radu_${run}`);
       await button('Închide raportul').click();
       await visible(page.getByText('„Cumpără acum, reducere 90%!”')).first().waitFor({ state: 'detached' });
+      await eventually(async () => {
+        if (/\d/.test(await adminTab.innerText())) throw new Error(`Numărul de pe tab-ul Admin a rămas: ${await adminTab.innerText()}`);
+      });
     });
   }
 
