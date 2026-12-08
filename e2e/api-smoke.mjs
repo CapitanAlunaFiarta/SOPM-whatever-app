@@ -798,6 +798,89 @@ async function main() {
   check('admin scoate poza și descrierea (doar adminul)', clearByUser.status === 403 && cleared.status === 200 && meC.json?.bio === ''
     && meC.json?.avatarVersion === null && avatarC.status === 404, [clearByUser.status, cleared.status, meC.json]);
 
+  // --- siguranță: blocare (fără să afle cine), rapoarte la admin, descărcarea datelor, ștergerea contului
+  const userE = { fullName: 'Eva Test', username: `eva_${run}`, email: `eva_${run}@example.com`, password };
+  const userF = { fullName: 'Fil Test', username: `fil_${run}`, email: `fil_${run}@example.com`, password };
+  const tokenE = (await call('POST', `${USER}/users/register`, { body: userE })).json?.token;
+  const tokenF = (await call('POST', `${USER}/users/register`, { body: userF })).json?.token;
+  const adminToken = adminLogin.json?.token;
+  await call('POST', `${USER}/friends`, { token: tokenF, body: { username: userE.username } });
+  await call('POST', `${USER}/friends/${userF.username}/accept`, { token: tokenE });
+  await call('POST', `${USER}/chat`, { token: tokenF, body: { text: `Mesaj de la Fil ${run}` } });
+  const filMessage = (await call('GET', `${USER}/chat`, { token: tokenA })).json?.find((m) => m.text === `Mesaj de la Fil ${run}`);
+  const eTrip = await call('POST', `${TASK}/tasks`, { token: tokenE, body: baseTask({ title: 'Plimbare', dueDate: tomorrow }) });
+  await call('POST', `${TASK}/tasks/${eTrip.json?.id}/share`, { token: tokenE });
+  const blockSelf = await call('POST', `${USER}/blocks/${userE.username}`, { token: tokenE });
+  const blockF = await call('POST', `${USER}/blocks/@${userF.username}`, { token: tokenE });
+  const eBlocks = await call('GET', `${USER}/blocks`, { token: tokenE });
+  check('blocare: E îl blochează pe F (sie însăși → 400); lista fără emailuri', blockSelf.status === 400 && blockF.status === 200
+    && blockF.json?.status === 'BLOCKED' && eBlocks.json?.length === 1 && eBlocks.json[0].username === userF.username
+    && !JSON.stringify(eBlocks.json).includes('@example.com'), [blockSelf.status, blockF.json, eBlocks.json]);
+  const fSeesE = await call('GET', `${USER}/profiles/${userE.username}`, { token: tokenF });
+  const eSeesF = await call('GET', `${USER}/profiles/${userF.username}`, { token: tokenE });
+  check('blocare: F nu mai vede profilul lui E (404), E vede „BLOCKED”', fSeesE.status === 404 && eSeesF.json?.relation === 'BLOCKED',
+    [fSeesE.status, eSeesF.json?.relation]);
+  const fFriends = (await call('GET', `${USER}/friends`, { token: tokenF })).json ?? [];
+  const fWrites = await call('POST', `${USER}/dm/${userE.username}`, { token: tokenF, body: { text: 'Hei' } });
+  const fAsks = await call('POST', `${USER}/friends`, { token: tokenF, body: { username: userE.username } });
+  const eAsks = await call('POST', `${USER}/friends`, { token: tokenE, body: { username: userF.username } });
+  const fJoins = await call('POST', `${TASK}/tasks/${eTrip.json?.id}/join`, { token: tokenF });
+  check('blocare: prietenia dispare; F nu-i scrie (403), nu-i cere prietenia (404), nu intră în activitatea ei (404)',
+    !fFriends.some((f) => f.username === userE.username) && fWrites.status === 403 && fAsks.status === 404 && fJoins.status === 404,
+    [fFriends, fWrites.status, fAsks.status, fJoins.status]);
+  check('blocare: cine a blocat primește 409 dacă trimite el cererea', eAsks.status === 409, eAsks);
+  const eChat = (await call('GET', `${USER}/chat`, { token: tokenE })).json ?? [];
+  check('blocare: E nu mai vede mesajele lui F în comunitate (A le vede)', Boolean(filMessage)
+    && !eChat.some((m) => m.senderUsername === userF.username), filMessage);
+  const unblock = await call('DELETE', `${USER}/blocks/${userF.username}`, { token: tokenE });
+  const fSeesAgain = await call('GET', `${USER}/profiles/${userE.username}`, { token: tokenF });
+  check('deblocare: profilul se vede din nou, fără prietenie', unblock.status === 200 && fSeesAgain.status === 200
+    && fSeesAgain.json?.relation === 'NONE', [unblock.status, fSeesAgain.json?.relation]);
+
+  const reportF = await call('POST', `${USER}/reports`, { token: tokenA, body: { kind: 'CHAT', messageId: filMessage?.id, reason: 'SPAM' } });
+  const reportAgain = await call('POST', `${USER}/reports`, { token: tokenA, body: { kind: 'CHAT', messageId: filMessage?.id, reason: 'OTHER' } });
+  const reportOwn = await call('POST', `${USER}/reports`, { token: tokenF, body: { kind: 'CHAT', messageId: filMessage?.id, reason: 'SPAM' } });
+  const reportBadReason = await call('POST', `${USER}/reports`, { token: tokenA, body: { kind: 'CHAT', messageId: filMessage?.id, reason: 'X' } });
+  const reportMissing = await call('POST', `${USER}/reports`, { token: tokenA, body: { kind: 'CHAT', messageId: 99999999, reason: 'SPAM' } });
+  const reportOthersDm = await call('POST', `${USER}/reports`, { token: tokenC, body: { kind: 'DIRECT', messageId: dmReply.json?.id, reason: 'SPAM' } });
+  const reportProfile = await call('POST', `${USER}/reports`, { token: tokenA, body: { kind: 'USER', username: `@${userE.username}`, reason: 'INAPPROPRIATE' } });
+  check('raport: mesaj (o singură dată), profil; nu pe al tău (400), motiv greșit (400), inexistent sau al altora (404)',
+    reportF.status === 200 && reportAgain.status === 200 && reportProfile.status === 200 && reportOwn.status === 400
+    && reportBadReason.status === 400 && reportMissing.status === 404 && reportOthersDm.status === 404,
+  [reportF.status, reportAgain.status, reportProfile.status, reportOwn.status, reportBadReason.status, reportMissing.status, reportOthersDm.status]);
+  const reportsByUser = await call('GET', `${USER}/admin/reports`, { token: tokenA });
+  const openReports = (await call('GET', `${USER}/admin/reports`, { token: adminToken })).json ?? [];
+  const chatReport = openReports.filter((r) => r.kind === 'CHAT' && r.reported === userF.username);
+  const profileReport = openReports.find((r) => r.kind === 'USER' && r.reported === userE.username);
+  check('admin: vede rapoartele (cu textul copiat); utilizatorii nu (403)', reportsByUser.status === 403 && chatReport.length === 1
+    && chatReport[0].text === `Mesaj de la Fil ${run}` && chatReport[0].reporter === userA.username && chatReport[0].reason === 'SPAM'
+    && chatReport[0].messageExists === true && profileReport?.reason === 'INAPPROPRIATE', openReports);
+  const resolveChat = await call('POST', `${USER}/admin/reports/${chatReport[0]?.id}/resolve`, { token: adminToken, body: { deleteMessage: true } });
+  const resolveProfile = await call('POST', `${USER}/admin/reports/${profileReport?.id}/resolve`, { token: adminToken, body: {} });
+  const resolveTwice = await call('POST', `${USER}/admin/reports/${profileReport?.id}/resolve`, { token: adminToken });
+  const stillOpen = (await call('GET', `${USER}/admin/reports`, { token: adminToken })).json ?? [];
+  const chatAfterModeration = (await call('GET', `${USER}/chat`, { token: tokenA })).json ?? [];
+  check('admin: închide rapoartele, șterge mesajul raportat; a doua oară → 404', resolveChat.status === 200 && resolveProfile.status === 200
+    && resolveTwice.status === 404 && !stillOpen.some((r) => r.id === chatReport[0]?.id || r.id === profileReport?.id)
+    && !chatAfterModeration.some((m) => m.id === filMessage?.id), [resolveChat.status, resolveProfile.status, resolveTwice.status]);
+
+  await call('POST', `${USER}/chat`, { token: tokenF, body: { text: `Încă un mesaj de la Fil ${run}` } });
+  const exportF = await call('GET', `${USER}/users/me/export`, { token: tokenF });
+  check('export: JSON cu datele mele, ca fișier, fără parolă', exportF.status === 200
+    && /attachment/.test(exportF.headers.get('content-disposition') || '') && exportF.json?.account?.username === userF.username
+    && exportF.json.communityMessages?.some((m) => m.text === `Încă un mesaj de la Fil ${run}`) && Array.isArray(exportF.json.activities)
+    && !/password|refresh/i.test(exportF.text), exportF.text.slice(0, 400));
+  const deleteWrong = await call('POST', `${USER}/users/me/delete`, { token: tokenF, body: { password: 'nu-e-parola-mea-123' } });
+  const deleteAdmin = await call('POST', `${USER}/users/me/delete`, { token: adminToken, body: { password: ADMIN_PASSWORD } });
+  const deleteF = await call('POST', `${USER}/users/me/delete`, { token: tokenF, body: { password } });
+  const fLogin = await call('POST', `${USER}/users/login`, { body: { email: userF.email, password } });
+  const fToken = await call('GET', `${USER}/users/me`, { token: tokenF });
+  const chatAfterDelete = (await call('GET', `${USER}/chat`, { token: tokenA })).json ?? [];
+  check('ștergerea contului: cere parola, nu merge pentru admin; după, nici login, nici mesaje în comunitate',
+    deleteWrong.status === 400 && deleteAdmin.status === 400 && deleteF.status === 200 && fLogin.status === 401 && fToken.status === 401
+    && !chatAfterDelete.some((m) => m.senderUsername === userF.username),
+  [deleteWrong.status, deleteAdmin.status, deleteF.status, fLogin.status, fToken.status]);
+
   // --- versiuni noi ale aplicației: serverul vede release-ul (GitHub simulat) și îl anunță o singură dată în chat
   const releases = process.env.RELEASES_STUB || 'http://localhost:8099';
   const setRelease = (tag) => fetch(`${releases}/__set`, { method: 'POST', body: JSON.stringify({ tag }) });

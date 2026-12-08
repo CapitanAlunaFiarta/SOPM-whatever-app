@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ChatComposer, MessageMenu, runMessageAction, useChatState } from '@/components/ChatParts';
+import { ChatComposer, MessageMenu, ReportDialog, runMessageAction, useChatState } from '@/components/ChatParts';
 import { CommunityMessage, communityText } from '@/components/CommunityMessage';
 import { colors, radius } from '@/components/theme';
 import { AppText, Banner, Button, Card, EmptyState, Row, Screen } from '@/components/ui';
@@ -116,7 +116,10 @@ export default function CommunityChatScreen() {
             runMessageAction(t('card.actionFailed'), () => remove.mutateAsync(target.id));
             if (state.replyTo?.id === target.id) state.clearReply();
           }
-        } : undefined} />
+        } : undefined}
+        onReport={target && target.senderRole !== 'SYSTEM' && target.senderUsername !== user?.username
+          ? () => state.report({ kind: 'CHAT', messageId: target.id }) : undefined} />
+      <ReportDialog target={state.reporting} onClose={state.closeReport} />
     </Screen>
   );
 }

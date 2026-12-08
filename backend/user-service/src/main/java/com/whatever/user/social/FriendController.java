@@ -43,6 +43,7 @@ public class FriendController {
     static final String OUTGOING = "OUTGOING";
     static final String NONE = "NONE";
     static final String SELF = "SELF";
+    static final String BLOCKED = "BLOCKED";
 
     private final JdbcTemplate db;
     private final UserRepository users;
@@ -99,6 +100,8 @@ public class FriendController {
         rateLimiter.check("friends:" + auth.email(), 30, Duration.ofMinutes(10));
         String other = otherEmail(request.username());
         if (auth.email().equals(other)) throw new ApiException(400, "Nu te poți adăuga singur.");
+        if (users.hasBlocked(other, auth.email())) throw new ApiException(404, "Utilizatorul nu există.");
+        if (users.hasBlocked(auth.email(), other)) throw new ApiException(409, "Ai blocat acest utilizator. Deblochează-l mai întâi.");
         String relation = relation(auth.email(), other);
         if (INCOMING.equals(relation)) {
             accept(auth.email(), other);
@@ -152,6 +155,8 @@ public class FriendController {
         Map<String, Object> row = users.findByUsername(username.replaceFirst("^@", ""))
                 .orElseThrow(() -> new ApiException(404, "Utilizatorul nu există."));
         String email = String.valueOf(row.get("email"));
+        // Cine te-a blocat nu există pentru tine.
+        if (users.hasBlocked(email, auth.email())) throw new ApiException(404, "Utilizatorul nu există.");
         Integer completed = db.queryForObject("SELECT count(*) FROM task_completions WHERE user_email = ?", Integer.class, email);
         Integer friendCount = db.queryForObject("SELECT count(DISTINCT CASE WHEN user_email = ? THEN friend_email ELSE user_email END) "
                 + "FROM friends WHERE status = 'ACCEPTED' AND (user_email = ? OR friend_email = ?)", Integer.class, email, email, email);
@@ -168,7 +173,8 @@ public class FriendController {
         profile.put("friends", friendCount == null ? 0 : friendCount);
         profile.put("memberSince", since == null ? null : since.toString());
         profile.put("lastActiveOn", last == null ? null : last.toString());
-        profile.put("relation", auth.email().equals(email) ? SELF : relation(auth.email(), email));
+        profile.put("relation", auth.email().equals(email) ? SELF
+                : users.hasBlocked(auth.email(), email) ? BLOCKED : relation(auth.email(), email));
         profile.put("bio", row.get("bio") == null ? "" : row.get("bio"));
         profile.put("avatarVersion", UserRepository.avatarVersion(row.get("avatar_updated_at")));
         profile.put("bestStreak", Math.max(UserRepository.intValue(row.get("best_streak")), users.effectiveStreak(row)));

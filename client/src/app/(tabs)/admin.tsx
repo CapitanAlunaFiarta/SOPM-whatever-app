@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 
@@ -8,8 +9,8 @@ import { useI18n } from '@/i18n';
 import { errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirmAction } from '@/lib/dialogs';
-import { useAdminAction, useAdminUsers } from '@/lib/queries';
-import type { AdminUser } from '@/lib/types';
+import { useAdminAction, useAdminReports, useAdminUsers, useResolveReport } from '@/lib/queries';
+import type { AdminReport, AdminUser } from '@/lib/types';
 
 export default function AdminScreen() {
   const { t, tp } = useI18n();
@@ -45,6 +46,7 @@ export default function AdminScreen() {
     <Screen title={t('admin.title')} subtitle={tp('plural.accounts', users.data?.length ?? 0)} refreshing={users.isRefetching}
       onRefresh={() => users.refetch()}>
       {error || users.error ? <Banner text={error ?? errorMessage(users.error)} onClose={() => setError(null)} /> : null}
+      <ReportsSection onError={setError} />
       <TextField value={query} onChangeText={setQuery} placeholder={t('admin.search')} autoCapitalize="none" />
       {visible.map((item) => (
         <Card key={item.id}>
@@ -81,6 +83,51 @@ export default function AdminScreen() {
       ))}
       <PasswordModal target={passwordFor} onClose={() => setPasswordFor(null)} />
     </Screen>
+  );
+}
+
+/** Rapoartele deschise: ce s-a raportat, de cine și de ce; adminul șterge mesajul sau închide raportul. */
+function ReportsSection({ onError }: { onError: (message: string) => void }) {
+  const { t, formatTime } = useI18n();
+  const reports = useAdminReports(true);
+  const resolve = useResolveReport();
+  const run = async (report: AdminReport, deleteMessage: boolean) => {
+    if (deleteMessage && !(await confirmAction(t('chat.deleteConfirm'), report.text ?? '', t('common.delete')))) return;
+    try {
+      await resolve.mutateAsync({ id: report.id, deleteMessage });
+    } catch (e) {
+      onError(errorMessage(e));
+    }
+  };
+  const open = reports.data ?? [];
+  return (
+    <Card>
+      <AppText variant="heading">{t('admin.reports', { count: open.length })}</AppText>
+      {open.length === 0 ? <AppText variant="muted">{t('admin.noReports')}</AppText> : null}
+      {open.map((report) => (
+        <View key={report.id} style={styles.report}>
+          <Row style={{ flexWrap: 'wrap' }} gap={6}>
+            <Badge text={t(`report.kind.${report.kind}`)} tone="info" />
+            <Badge text={t(`report.reason.${report.reason}`)} tone="warning" icon="flag-outline" />
+            <AppText variant="small">{formatTime(report.createdAt)}</AppText>
+          </Row>
+          <AppText variant="small">
+            {t('admin.reportedBy', { reporter: report.reporter, reported: report.reported ?? '—' })}
+          </AppText>
+          {report.text ? <AppText>„{report.text}”</AppText> : null}
+          <Row style={{ flexWrap: 'wrap' }} gap={8}>
+            {report.messageExists ? (
+              <Button compact variant="danger" icon="trash-outline" title={t('chat.deleteLabel')} onPress={() => run(report, true)} />
+            ) : null}
+            <Button compact variant="secondary" icon="checkmark" title={t('admin.closeReport')} onPress={() => run(report, false)} />
+            {report.reported ? (
+              <Button compact variant="ghost" icon="person-outline" title={t('admin.openProfile')}
+                onPress={() => router.push({ pathname: '/user/[username]', params: { username: report.reported! } })} />
+            ) : null}
+          </Row>
+        </View>
+      ))}
+    </Card>
   );
 }
 
@@ -127,4 +174,5 @@ function PasswordModal({ target, onClose }: { target: AdminUser | null; onClose:
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   dialog: { width: '100%', maxWidth: 420, borderColor: colors.indigo },
+  report: { gap: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
 });

@@ -4,11 +4,13 @@ import { View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { BadgeGrid } from '@/components/BadgeGrid';
+import { ReportDialog } from '@/components/ChatParts';
 import { AppText, Badge, Banner, Button, Card, EmptyState, Loading, Row, Screen, StatTile } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { errorMessage } from '@/lib/api';
 import { confirmAction } from '@/lib/dialogs';
-import { type FriendAction, useFriendAction, useProfile } from '@/lib/queries';
+import { type FriendAction, useBlockAction, useFriendAction, useProfile } from '@/lib/queries';
+import type { ReportTarget } from '@/lib/types';
 
 /** Profilul public al cuiva (din chat, clasament sau lista de prieteni): streak, activități și prietenia cu el. */
 export default function UserProfileScreen() {
@@ -17,7 +19,9 @@ export default function UserProfileScreen() {
   const name = username.replace(/^@/, '');
   const profile = useProfile(name);
   const action = useFriendAction();
+  const block = useBlockAction();
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
 
   if (profile.isLoading) return <Loading />;
   const person = profile.data;
@@ -33,6 +37,15 @@ export default function UserProfileScreen() {
     setError(null);
     try {
       await action.mutateAsync({ username: person.username, action: kind });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+  const setBlocked = async (value: boolean) => {
+    if (value && !(await confirmAction(t('block.confirm', { name: person.fullName }), t('block.explain'), t('block.action')))) return;
+    setError(null);
+    try {
+      await block.mutateAsync({ username: person.username, block: value });
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -75,7 +88,14 @@ export default function UserProfileScreen() {
       {person.badges ? <BadgeGrid badges={person.badges} showLocked={false} /> : null}
 
       <Card>
-        {person.relation === 'SELF' ? (
+        {person.relation === 'BLOCKED' ? (
+          <>
+            <Badge text={t('block.blocked')} tone="danger" icon="ban-outline" />
+            <AppText variant="muted">{t('block.explain')}</AppText>
+            <Button variant="secondary" icon="lock-open-outline" title={t('block.unblock')} loading={block.isPending}
+              onPress={() => setBlocked(false)} />
+          </>
+        ) : person.relation === 'SELF' ? (
           <>
             <AppText variant="muted">{t('user.self')}</AppText>
             <Button variant="secondary" icon="person-circle-outline" title={t('tabs.profile')} onPress={() => router.push('/profile')} />
@@ -110,6 +130,16 @@ export default function UserProfileScreen() {
           <Button icon="person-add-outline" title={t('user.addFriend')} loading={action.isPending} onPress={() => run('request')} />
         )}
       </Card>
+      {person.relation !== 'SELF' ? (
+        <Row style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+          {person.relation !== 'BLOCKED' ? (
+            <Button compact variant="ghost" icon="ban-outline" title={t('block.action')} onPress={() => setBlocked(true)} />
+          ) : null}
+          <Button compact variant="ghost" icon="flag-outline" title={t('report.profile')}
+            onPress={() => setReporting({ kind: 'USER', username: person.username })} />
+        </Row>
+      ) : null}
+      <ReportDialog target={reporting} onClose={() => setReporting(null)} />
     </Screen>
   );
 }

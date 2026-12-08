@@ -45,6 +45,15 @@ Aplicația e în română, engleză și spaniolă.
 - **Mesaje private** (`/api/dm`): doar între prieteni (ca favorurile). Deschiderea conversației marchează mesajele primite
   drept citite, iar sub ultimul tău mesaj scrie „Trimis” sau „Văzut”. Dacă prietenia se încheie, conversația rămâne doar
   de citit. Conversațiile cu mesaje necitite intră în numărul de pe tab-ul Social.
+- **Blocare și raportare**: de pe profilul cuiva îl poți bloca. Blocarea șterge prietenia și invitațiile/cererile în
+  așteptare dintre voi, deci cel blocat nu-ți mai poate scrie, cere un favor sau invita; nu-ți mai vede profilul (pentru el
+  „nu există”), nu-ți mai poate cere să intre în activitățile tale, iar tu nu-i mai vezi mesajele din comunitate. Lista
+  celor blocați (cu „Deblochează”) e în Profil. Orice mesaj al altcuiva (comunitate, privat, chatul unei activități) sau
+  un profil se poate raporta cu un motiv (spam, hărțuire, conținut nepotrivit, altceva); textul se copiază în raport, iar
+  administratorul îl vede în panoul Admin, unde poate șterge mesajul sau închide raportul.
+- **Datele mele** (Profil): „Descarcă datele” dă un JSON cu tot ce ai pus în aplicație (fără parolă, token-uri sau poze);
+  „Șterge contul” cere parola și șterge definitiv contul cu activitățile, mesajele și prieteniile lui. Contul de
+  administrator nu se poate șterge.
 - **Detaliile unei activități** (`/activity/<id>`, se deschid apăsând pe card): descrierea (până la 2000 de caractere),
   când revine, harta cu raza și butonul **Deschide în Google Maps** (traseu spre centrul razei), membrii și chatul,
   **Adaugă în Google Calendar** (eveniment de o zi, cu repetarea ca regulă RRULE) și toate butoanele cardului.

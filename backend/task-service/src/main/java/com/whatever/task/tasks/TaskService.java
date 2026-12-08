@@ -521,6 +521,12 @@ public class TaskService {
         Map<String, Object> task = lockTask(id);
         if (task.get("shared_at") == null) throw new ApiException(404, "Activitatea nu există.");
         if (user.email().equals(task.get("owner_email"))) throw new ApiException(409, "Ești organizatorul acestei activități.");
+        // Între doi oameni care s-au blocat nu există cereri (nici nu se spune cine pe cine a blocat).
+        if (Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_email = ? AND "
+                + "blocked_email = ?) OR (blocker_email = ? AND blocked_email = ?))", Boolean.class,
+                user.email(), task.get("owner_email"), task.get("owner_email"), user.email()))) {
+            throw new ApiException(404, "Activitatea nu există.");
+        }
         LocalDate due = localDate(task.get("due_date"));
         if (!"Upcoming".equals(task.get("status")) || due == null || due.isBefore(today())) {
             throw new ApiException(409, "Activitatea nu mai primește participanți.");

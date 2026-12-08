@@ -80,7 +80,9 @@ public class SocialController {
                 + "c.created_at, c.kind, c.payload, u.avatar_updated_at, r.id AS reply_id, r.sender_username AS reply_username, "
                 + "r.sender_name AS reply_name, r.message_text AS reply_text "
                 + "FROM chat_messages c LEFT JOIN users u ON u.username = c.sender_username "
-                + "LEFT JOIN chat_messages r ON r.id = c.reply_to ORDER BY c.id DESC LIMIT 200");
+                + "LEFT JOIN chat_messages r ON r.id = c.reply_to "
+                + "WHERE c.sender_username NOT IN (SELECT bu.username FROM user_blocks b JOIN users bu ON bu.email = b.blocked_email "
+                + "  WHERE b.blocker_email = ?) ORDER BY c.id DESC LIMIT 200", auth.email());
         Map<Long, List<Map<String, Object>>> reactions = Reactions.load(db, Reactions.CHAT,
                 rows.stream().map(row -> ((Number) row.get("id")).longValue()).toList(), auth.email());
         return rows.stream()
@@ -121,7 +123,7 @@ public class SocialController {
                         + "VALUES (?, ?, ?, ?, ?, ?)",
                 user.get("username"), user.get("full_name"), user.get("role"), request.text().trim(), Instant.now().toString(),
                 new SqlParameterValue(Types.BIGINT, request.replyTo()));
-        if (repliedTo != null && !repliedTo.equals(auth.email())) {
+        if (repliedTo != null && !repliedTo.equals(auth.email()) && !users.hasBlocked(repliedTo, auth.email())) {
             push.notify(repliedTo, PushService.Kind.MESSAGES, Notes.communityReply(String.valueOf(user.get("full_name")),
                     request.text().trim()));
         }
