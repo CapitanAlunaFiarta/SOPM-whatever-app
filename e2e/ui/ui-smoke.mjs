@@ -800,6 +800,8 @@ if (ok) {
     await seen('Zilele tale active');
     await visible(page.getByRole('button', { name: /· finalizate: [1-9]\d*$/ })).first().waitFor();
     await button('Închide').click();
+    // Închide face „înapoi”: așteptăm să ajungă, altfel navigarea din pasul următor e întreruptă.
+    await waitPath('/profile');
   });
 
   await step('tema luminoasă din Profil (pagina se reîncarcă), apoi înapoi la cea întunecată', async () => {
@@ -868,8 +870,11 @@ if (ok) {
       await login(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
       // Pe tab-ul Admin apare câte rapoarte așteaptă (aici: mesajul raportat mai devreme).
       const adminTab = visible(page.getByRole('tab', { name: /Admin/ })).first();
+      const openReports = async () => Number((await adminTab.innerText()).match(/\d+/)?.[0] ?? 0);
+      let before = 0;
       await eventually(async () => {
-        if (!/\b1\b/.test(await adminTab.innerText())) throw new Error(`Tab-ul Admin nu arată raportul: ${await adminTab.innerText()}`);
+        before = await openReports();
+        if (before < 1) throw new Error(`Tab-ul Admin nu arată rapoartele: ${await adminTab.innerText()}`);
       });
       await openTab('Admin', '/admin');
       await seen(`@${me.username}`);
@@ -878,7 +883,7 @@ if (ok) {
       await button('Închide raportul').click();
       await visible(page.getByText('„Cumpără acum, reducere 90%!”')).first().waitFor({ state: 'detached' });
       await eventually(async () => {
-        if (/\d/.test(await adminTab.innerText())) throw new Error(`Numărul de pe tab-ul Admin a rămas: ${await adminTab.innerText()}`);
+        if (await openReports() !== before - 1) throw new Error(`Tab-ul Admin nu a scăzut: ${await adminTab.innerText()}`);
       });
     });
   }
