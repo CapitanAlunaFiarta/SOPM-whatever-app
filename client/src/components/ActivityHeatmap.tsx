@@ -7,15 +7,17 @@ import { errorMessage } from '@/lib/api';
 import { useActivityDays } from '@/lib/queries';
 import { shortMonthLabel } from '@/lib/dates';
 
-import { colors } from './theme';
+import { colors, scheme } from './theme';
 import { AppText, Banner, Card, Row } from './ui';
 
 /**
  * Trepte de culoare pentru numărul de activități dintr-o zi: o singură nuanță (albastrul aplicației), tot mai
- * deschisă pe fundalul închis. Culori pline (amestecul albastrului cu fundalul cardului), ca treptele să arate
- * la fel peste orice. 0 = nicio activitate.
+ * deschisă pe fundalul închis și tot mai închisă pe cel deschis (treptele temei deschise trec validatorul de
+ * paletă: monotone, distanțe vizibile, prima treaptă la peste 2:1 față de card). 0 = nicio activitate.
  */
-const LEVELS = [colors.elevated, '#19405e', '#236a91', '#2e94c4', colors.cyan] as const;
+const LEVELS = scheme === 'light'
+  ? [colors.elevated, '#4fb3e8', '#1f86c2', '#155f8f', '#0b3a57']
+  : [colors.elevated, '#19405e', '#236a91', '#2e94c4', colors.cyan];
 const GAP = 3;
 const MIN_CELL = 13;
 

@@ -765,6 +765,18 @@ export const en: Dictionary = {
   'challenge.leave': 'Leave challenge',
   'challenge.deleteConfirm': 'Delete this challenge?',
   'challenge.leaveConfirm': 'Leave this challenge?',
+  // Tema aplicației
+  'theme.title': 'Theme',
+  'theme.system': 'System',
+  'theme.dark': 'Dark',
+  'theme.light': 'Light',
+  'theme.hint': 'The app restarts when you change it. “System” follows your phone or browser theme at startup.',
+  // Statistici focus
+  'focus.statsTitle': 'Focus this week',
+  'focus.statsMinutes': 'Minutes',
+  'focus.statsSucceeded': 'Succeeded',
+  'focus.statsFailed': 'Failed',
+  'focus.statsHint': 'Sessions are kept only on this phone. Giving up counts as failed.',
   'plural.days': { one: '{count} day', other: '{count} days' },
   'plural.points': { one: '{count} point', other: '{count} points' },
   'plural.accounts': { one: '{count} account', other: '{count} accounts' },

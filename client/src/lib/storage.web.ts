@@ -22,3 +22,19 @@ export async function removeItem(key: string): Promise<void> {
     // ignorăm
   }
 }
+
+export function getItemSync(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function setItemSync(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // mod privat: alegerea rămâne până la reîncărcare
+  }
+}
