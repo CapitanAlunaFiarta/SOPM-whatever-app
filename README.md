@@ -54,6 +54,14 @@ Aplicația e în română, engleză și spaniolă.
 - **Datele mele** (Profil): „Descarcă datele” dă un JSON cu tot ce ai pus în aplicație (fără parolă, token-uri sau poze);
   „Șterge contul” cere parola și șterge definitiv contul cu activitățile, mesajele și prieteniile lui. Contul de
   administrator nu se poate șterge.
+- **Zile alese** (la repetarea săptămânală): ex. luni, miercuri și vineri. După ce confirmă toți, activitatea revine în
+  următoarea zi aleasă din aceeași săptămână, altfel în prima zi aleasă din săptămâna de peste N săptămâni; o scadență care
+  nu cade într-o zi aleasă trece pe prima zi aleasă de după ea. Calendarul .ics și Google Calendar primesc `BYDAY`.
+- **Pași (checklist)**: cel mult 20 de pași la o activitate, bifați de orice membru (pe card apare „Pași 2/5”). La editare,
+  pașii cu același titlu își păstrează bifa; la activitățile recurente checklist-ul se golește când activitatea revine.
+- **Provocări săptămânale** (Social → Clasament): provoci prieteni (până la 10 participanți) la cine termină mai multe
+  activități de luni până duminică, toate sau dintr-o categorie. Invitații acceptă sau refuză (notificare „Provocare
+  săptămânală”); după duminică apare cine e pe primul loc, iar provocările de săptămâna trecută rămân vizibile o săptămână.
 - **Detaliile unei activități** (`/activity/<id>`, se deschid apăsând pe card): descrierea (până la 2000 de caractere),
   când revine, harta cu raza și butonul **Deschide în Google Maps** (traseu spre centrul razei), membrii și chatul,
   **Adaugă în Google Calendar** (eveniment de o zi, cu repetarea ca regulă RRULE) și toate butoanele cardului.

@@ -7,16 +7,19 @@ import { errorMessage } from '@/lib/api';
 import { localDate } from '@/lib/dates';
 import { currentPosition } from '@/lib/location';
 import { isFriend, useFriends, useSaveTask } from '@/lib/queries';
-import { isValidRepeat, MAX_REPEAT } from '@/lib/recurrence';
+import { chosenWeekdays, isValidRepeat, MAX_REPEAT } from '@/lib/recurrence';
 import { CATEGORIES, DEFAULT_CATEGORY, DEFAULT_COORDS, PRIORITIES, type RepeatUnit, type Task, type TaskInput } from '@/lib/types';
 
 import { DateField } from './DateField';
 import { LocationPicker } from './LocationPicker';
 import { isValidRadius, RADIUS_MIN, RadiusPicker } from './RadiusPicker';
+import { repeatLabel } from './TaskCard';
 import { colors } from './theme';
-import { AppText, Banner, Button, Card, ChipGroup, MultiChipGroup, Row, Segmented, TextField, ToggleRow } from './ui';
+import { AppText, Banner, Button, Card, ChipGroup, IconButton, MultiChipGroup, Row, Segmented, TextField, ToggleRow } from './ui';
 
 const RADIUS_OPTIONS = [50, 100, 150, 300, 500, 1000] as const;
+const WEEKDAYS = ['0', '1', '2', '3', '4', '5', '6'] as const;
+const MAX_STEPS = 20;
 
 function initialInput(task?: Task): TaskInput {
   if (task) {
@@ -24,6 +27,7 @@ function initialInput(task?: Task): TaskInput {
     return {
       title, category, priority, dueDate, isRecurring, requiresLocation, requiresBiometrics,
       description: task.description ?? '', repeatEvery: task.repeatEvery ?? 1, repeatUnit: task.repeatUnit ?? 'DAY',
+      repeatDays: task.repeatDays ?? 0, steps: (task.steps ?? []).map((step) => step.title),
       // Cei care au refuzat nu sunt bifați; dacă îi bifezi din nou, primesc o invitație nouă.
       participants: (task.participants ?? []).filter((person) => person.status !== 'DECLINED').map((person) => person.username),
       latitude: latitude || DEFAULT_COORDS.latitude, longitude: longitude || DEFAULT_COORDS.longitude, radius: radius || 150,
@@ -31,7 +35,7 @@ function initialInput(task?: Task): TaskInput {
   }
   return {
     title: '', description: '', category: DEFAULT_CATEGORY, priority: 'Medium', dueDate: localDate(), isRecurring: false,
-    repeatEvery: 1, repeatUnit: 'DAY',
+    repeatEvery: 1, repeatUnit: 'DAY', repeatDays: 0, steps: [],
     requiresLocation: false, ...DEFAULT_COORDS, radius: 150, requiresBiometrics: false, participants: [],
   };
 }
@@ -47,6 +51,7 @@ export function TaskForm({ task }: { task?: Task }) {
   const save = useSaveTask();
   const friends = useFriends();
   const set = <K extends keyof TaskInput>(key: K, value: TaskInput[K]) => setInput((current) => ({ ...current, [key]: value }));
+  const weekdayNames = t('calendar.weekdaysLong').split(',');
 
   const locateMe = async () => {
     setLocating(true);
@@ -81,6 +86,8 @@ export function TaskForm({ task }: { task?: Task }) {
         id: task?.id,
         input: {
           ...input, radius, title: input.title.trim(), description: input.description.trim(),
+          steps: input.steps.map((step) => step.trim()).filter(Boolean),
+          repeatDays: input.isRecurring && input.repeatUnit === 'WEEK' ? input.repeatDays : 0,
           // O activitate care nu se repetă păstrează valorile implicite.
           ...(input.isRecurring ? {} : { repeatEvery: 1, repeatUnit: 'DAY' as RepeatUnit }),
         },
@@ -116,6 +123,27 @@ export function TaskForm({ task }: { task?: Task }) {
       </Card>
 
       <Card>
+        <Text style={styles.label}>{t('steps.formTitle')}</Text>
+        {input.steps.map((step, index) => (
+          // Pașii noi nu au încă id; câmpurile sunt controlate, deci cheia după poziție e sigură.
+          <Row key={index} gap={8}>
+            <View style={{ flex: 1 }}>
+              <TextField value={step} placeholder={t('steps.placeholder')} maxLength={200}
+                accessibilityLabel={t('steps.item', { number: index + 1 })}
+                onChangeText={(value) => set('steps', input.steps.map((item, position) => (position === index ? value : item)))} />
+            </View>
+            <IconButton icon="close" label={t('steps.remove', { number: index + 1 })}
+              onPress={() => set('steps', input.steps.filter((_, position) => position !== index))} />
+          </Row>
+        ))}
+        {input.steps.length < MAX_STEPS ? (
+          <Button compact variant="secondary" icon="add" title={t('steps.add')} style={{ alignSelf: 'flex-start' }}
+            onPress={() => set('steps', [...input.steps, ''])} />
+        ) : null}
+        <AppText variant="small">{t('steps.hint')}</AppText>
+      </Card>
+
+      <Card>
         <ToggleRow icon="repeat" label={t('form.repeat')} description={t('form.repeatHint')}
           value={input.isRecurring} onChange={(value) => set('isRecurring', value)} />
         {input.isRecurring && (
@@ -134,10 +162,20 @@ export function TaskForm({ task }: { task?: Task }) {
                   options={[{ value: 'DAY', label: t('form.repeatDays') }, { value: 'WEEK', label: t('form.repeatWeeks') }]} />
               </View>
             </Row>
+            {input.repeatUnit === 'WEEK' ? (
+              <>
+                <Text style={styles.label}>{t('form.repeatOnDays')}</Text>
+                <MultiChipGroup options={WEEKDAYS} values={chosenWeekdays(input.repeatDays).map(String)}
+                  onChange={(values) => set('repeatDays', values.reduce((mask, value) => mask | (1 << Number(value)), 0))}
+                  labels={Object.fromEntries(WEEKDAYS.map((day) => [day, weekdayNames[Number(day)]]))} />
+              </>
+            ) : null}
             <AppText variant="small">
-              {isValidRepeat(input.repeatEvery, input.repeatUnit)
-                ? tp(input.repeatUnit === 'WEEK' ? 'plural.repeatPreviewWeeks' : 'plural.repeatPreviewDays', input.repeatEvery)
-                : t('form.repeatInvalid', { days: MAX_REPEAT.DAY, weeks: MAX_REPEAT.WEEK })}
+              {!isValidRepeat(input.repeatEvery, input.repeatUnit)
+                ? t('form.repeatInvalid', { days: MAX_REPEAT.DAY, weeks: MAX_REPEAT.WEEK })
+                : input.repeatUnit === 'WEEK' && input.repeatDays
+                  ? t('form.repeatOnDaysPreview', { label: repeatLabel(t, tp, input) })
+                  : tp(input.repeatUnit === 'WEEK' ? 'plural.repeatPreviewWeeks' : 'plural.repeatPreviewDays', input.repeatEvery)}
             </AppText>
           </View>
         )}

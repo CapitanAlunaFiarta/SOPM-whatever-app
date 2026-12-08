@@ -31,6 +31,7 @@ function png(width, height, [red, green, blue] = [56, 189, 248]) {
 
 const USER = process.env.USER_API || 'http://localhost:8081/api';
 const TASK = process.env.TASK_API || 'http://localhost:8082/api';
+const CHALLENGES = `${TASK}/challenges`;
 const USER_LOG = process.env.USER_LOG || '';
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@ci.local';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'ci-admin-password-123';
@@ -880,6 +881,81 @@ async function main() {
     deleteWrong.status === 400 && deleteAdmin.status === 400 && deleteF.status === 200 && fLogin.status === 401 && fToken.status === 401
     && !chatAfterDelete.some((m) => m.senderUsername === userF.username),
   [deleteWrong.status, deleteAdmin.status, deleteF.status, fLogin.status, fToken.status]);
+
+  // --- repetare în zilele alese, sub-pași (checklist), provocări săptămânale între prieteni
+  const weekdayBit = (iso) => 1 << ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7);
+  const inAWeek = bucharestDate(7);
+  const onWeekday = await call('POST', `${TASK}/tasks`, { token: tokenA, body: baseTask({
+    title: 'Sală', category: 'SPORT', isRecurring: true, repeatUnit: 'WEEK', repeatEvery: 1, repeatDays: weekdayBit(today),
+    steps: ['Încălzire', '  ', '5 km', 'Stretching'],
+  }) });
+  const snapped = await call('POST', `${TASK}/tasks`, { token: tokenA, body: baseTask({
+    title: 'Doar mâine', isRecurring: true, repeatUnit: 'WEEK', repeatDays: weekdayBit(tomorrow),
+  }) });
+  const daysOnDaily = await call('POST', `${TASK}/tasks`, { token: tokenA, body: baseTask({
+    title: 'Zilnic cu zile', isRecurring: true, repeatUnit: 'DAY', repeatDays: 5,
+  }) });
+  const badDays = await call('POST', `${TASK}/tasks`, { token: tokenA, body: baseTask({ isRecurring: true, repeatUnit: 'WEEK', repeatDays: 128 }) });
+  check('zile alese: salvate; scadența trece pe prima zi aleasă; la repetarea zilnică nu contează; 128 → 400',
+    onWeekday.status === 200 && onWeekday.json?.repeatDays === weekdayBit(today) && onWeekday.json.dueDate === today
+    && snapped.json?.dueDate === tomorrow && daysOnDaily.json?.repeatDays === 0 && badDays.status === 400,
+  [onWeekday.json?.repeatDays, onWeekday.json?.dueDate, snapped.json?.dueDate, daysOnDaily.json?.repeatDays, badDays.status]);
+  const wid = onWeekday.json?.id;
+  check('sub-pași: în ordine, fără cei goi, nebifați', JSON.stringify(onWeekday.json?.steps?.map((step) => [step.title, step.done]))
+    === JSON.stringify([['Încălzire', false], ['5 km', false], ['Stretching', false]]), onWeekday.json?.steps);
+  const stepId = onWeekday.json?.steps?.[1]?.id;
+  const toggled = await call('POST', `${TASK}/tasks/${wid}/steps/${stepId}`, { token: tokenA });
+  const strangerToggles = await call('POST', `${TASK}/tasks/${wid}/steps/${stepId}`, { token: tokenC });
+  const wrongStep = await call('POST', `${TASK}/tasks/${wid}/steps/99999999`, { token: tokenA });
+  check('sub-pași: membrul bifează; un străin nu (404), un pas inexistent → 404', toggled.status === 200
+    && toggled.json?.steps?.[1]?.done === true && strangerToggles.status === 404 && wrongStep.status === 404,
+  [toggled.json?.steps, strangerToggles.status, wrongStep.status]);
+  const reordered = await call('PUT', `${TASK}/tasks/${wid}`, { token: tokenA, body: baseTask({
+    title: 'Sală', category: 'SPORT', isRecurring: true, repeatUnit: 'WEEK', repeatEvery: 1, repeatDays: weekdayBit(today), steps: ['5 km', 'Hidratare'],
+  }) });
+  const oldClient = await call('PUT', `${TASK}/tasks/${wid}`, { token: tokenA, body: baseTask({
+    title: 'Sală', category: 'SPORT', isRecurring: true, repeatUnit: 'WEEK', repeatEvery: 1, repeatDays: weekdayBit(today),
+  }) });
+  check('sub-pași: editarea păstrează bifa pașilor rămași; un client vechi (fără pași) nu-i atinge',
+    JSON.stringify(reordered.json?.steps?.map((step) => [step.title, step.done])) === JSON.stringify([['5 km', true], ['Hidratare', false]])
+    && JSON.stringify(oldClient.json?.steps?.map((step) => step.title)) === JSON.stringify(['5 km', 'Hidratare']),
+  [reordered.json?.steps, oldClient.json?.steps]);
+
+  const weekly = await call('POST', `${CHALLENGES}`, { token: tokenA, body: {
+    title: 'Cine face mai mult sport?', category: 'SPORT', participants: [`@${userB.username}`],
+  } });
+  const challengeNotFriend = await call('POST', `${CHALLENGES}`, { token: tokenA, body: { title: 'X', participants: [`nimeni_${run}`] } });
+  const challengeNobody = await call('POST', `${CHALLENGES}`, { token: tokenA, body: { title: 'X', participants: [] } });
+  const challengeStart = weekly.json?.members?.find((m) => m.username === userA.username)?.score;
+  check('provocare: doar cu prieteni; organizatorul e membru, prietenul invitat', weekly.status === 200
+    && weekly.json?.myStatus === 'OWNER' && weekly.json.finished === false && weekly.json.category === 'SPORT'
+    && weekly.json.members?.some((m) => m.username === userB.username && m.status === 'INVITED')
+    && typeof challengeStart === 'number' && challengeNotFriend.status === 400 && challengeNobody.status === 400
+    && !JSON.stringify(weekly.json).includes('@example.com'), [weekly.json, challengeNotFriend.status, challengeNobody.status]);
+  const cid = weekly.json?.id;
+  const bSeesChallenge = (await call('GET', `${CHALLENGES}`, { token: tokenB })).json?.find((c) => c.id === cid);
+  const bAcceptsChallenge = await call('POST', `${CHALLENGES}/${cid}/accept`, { token: tokenB });
+  const bAcceptsChallengeAgain = await call('POST', `${CHALLENGES}/${cid}/accept`, { token: tokenB });
+  check('provocare: invitatul o vede, acceptă (a doua oară → 404)', bSeesChallenge?.myStatus === 'INVITED' && bAcceptsChallenge.status === 200
+    && bAcceptsChallenge.json?.myStatus === 'ACCEPTED' && bAcceptsChallengeAgain.status === 404, [bSeesChallenge, bAcceptsChallenge.json, bAcceptsChallengeAgain.status]);
+  const weekdayDone = await call('POST', `${TASK}/tasks/${wid}/verify-complete`, { token: tokenA, body: {} });
+  check('zile alese: după finalizare revine în aceeași zi săptămâna viitoare, cu checklist-ul de la zero',
+    weekdayDone.status === 200 && weekdayDone.json?.task?.dueDate === inAWeek
+    && weekdayDone.json.task.steps?.every((step) => step.done === false), weekdayDone.json?.task);
+  const choresTask = await call('POST', `${TASK}/tasks`, { token: tokenA, body: baseTask({ title: 'Vase', category: 'CHORES' }) });
+  await call('POST', `${TASK}/tasks/${choresTask.json?.id}/verify-complete`, { token: tokenA, body: {} });
+  const challengeScores = (await call('GET', `${CHALLENGES}`, { token: tokenB })).json?.find((c) => c.id === cid);
+  check('provocare: punctajul numără doar activitățile din categoria ei, din săptămâna asta',
+    challengeScores?.members?.find((m) => m.username === userA.username)?.score === challengeStart + 1
+    && challengeScores.members.find((m) => m.username === userB.username)?.status === 'ACCEPTED' && Array.isArray(challengeScores.winners)
+    && challengeScores.winners.length === 0, challengeScores);
+  const bLeavesChallenge = await call('DELETE', `${CHALLENGES}/${cid}`, { token: tokenB });
+  const strangerLeavesChallenge = await call('DELETE', `${CHALLENGES}/${cid}`, { token: tokenC });
+  const ownerDeletesChallenge = await call('DELETE', `${CHALLENGES}/${cid}`, { token: tokenA });
+  const aChallengesAfter = (await call('GET', `${CHALLENGES}`, { token: tokenA })).json ?? [];
+  check('provocare: membrul iese, organizatorul o șterge, un străin primește 404', bLeavesChallenge.status === 200
+    && strangerLeavesChallenge.status === 404 && ownerDeletesChallenge.status === 200 && !aChallengesAfter.some((c) => c.id === cid),
+  [bLeavesChallenge.status, strangerLeavesChallenge.status, ownerDeletesChallenge.status]);
 
   // --- versiuni noi ale aplicației: serverul vede release-ul (GitHub simulat) și îl anunță o singură dată în chat
   const releases = process.env.RELEASES_STUB || 'http://localhost:8099';

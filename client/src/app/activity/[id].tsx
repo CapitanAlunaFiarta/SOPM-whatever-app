@@ -16,7 +16,7 @@ import { useI18n } from '@/i18n';
 import { errorMessage } from '@/lib/api';
 import { googleCalendarUrl, googleMapsUrl } from '@/lib/calendar';
 import { showMessage } from '@/lib/dialogs';
-import { useActivityPreviews, useTasks } from '@/lib/queries';
+import { useActivityPreviews, useTasks, useToggleStep } from '@/lib/queries';
 import { isMember, type ActivityPreview, type Task, type TaskStatus } from '@/lib/types';
 
 const STATUS_TONES: Record<TaskStatus, Tone> = { Upcoming: 'info', Overdue: 'warning', Completed: 'success', Canceled: 'neutral' };
@@ -58,6 +58,26 @@ function Section({ icon, title, children }: { icon: IconName; title: string; chi
       </Row>
       {children}
     </Card>
+  );
+}
+
+/** Checklist-ul activității: orice membru bifează pașii; la cele recurente se debifează când activitatea revine. */
+function Steps({ task, canToggle }: { task: Task; canToggle: boolean }) {
+  const { t } = useI18n();
+  const toggle = useToggleStep(task.id);
+  const steps = task.steps ?? [];
+  return (
+    <Section icon="list-outline" title={t('steps.title', { done: steps.filter((step) => step.done).length, total: steps.length })}>
+      {steps.map((step) => (
+        <Pressable key={step.id} accessibilityRole="checkbox" accessibilityState={{ checked: step.done, disabled: !canToggle }}
+          aria-checked={step.done} accessibilityLabel={step.title} disabled={!canToggle}
+          onPress={() => toggle.mutate(step.id, { onError: (error) => showMessage(t('card.actionFailed'), errorMessage(error)) })}
+          style={({ pressed }) => [styles.step, pressed && { opacity: 0.7 }]}>
+          <Ionicons name={step.done ? 'checkbox' : 'square-outline'} size={22} color={step.done ? colors.green : colors.muted} />
+          <Text style={[styles.stepText, step.done && styles.done]}>{step.title}</Text>
+        </Pressable>
+      ))}
+    </Section>
   );
 }
 
@@ -135,7 +155,7 @@ function TaskDetails({ task }: { task: Task }) {
         </AppText>
         {task.isRecurring ? (
           <AppText variant="muted">
-            {t('details.repeats', { label: repeatLabel(tp, task.repeatEvery, task.repeatUnit) })}
+            {t('details.repeats', { label: repeatLabel(t, tp, task) })}
             {' · '}{task.streakCount > 0 ? tp('plural.timesDone', task.streakCount) : t('details.notDoneYet')}
           </AppText>
         ) : null}
@@ -148,6 +168,7 @@ function TaskDetails({ task }: { task: Task }) {
       </Section>
 
       <Description text={task.description ?? ''} editable={task.isOwner && active} taskId={task.id} />
+      {task.steps?.length ? <Steps task={task} canToggle={active && isMember(task)} /> : null}
 
       {task.requiresLocation ? (
         <Section icon="location-outline" title={t('details.location')}>
@@ -226,7 +247,7 @@ function PreviewDetails({ preview }: { preview: ActivityPreview }) {
       <Section icon="calendar-outline" title={t('details.when')}>
         <AppText>{t('details.due', { date: formatDate(preview.dueDate, { inline: true }) })}</AppText>
         {preview.isRecurring ? (
-          <AppText variant="muted">{t('details.repeats', { label: repeatLabel(tp, preview.repeatEvery, preview.repeatUnit) })}</AppText>
+          <AppText variant="muted">{t('details.repeats', { label: repeatLabel(t, tp, preview) })}</AppText>
         ) : null}
       </Section>
       <Description text={preview.description ?? ''} />
@@ -255,4 +276,6 @@ const styles = StyleSheet.create({
   personName: { color: colors.text, fontWeight: '700' },
   handle: { color: colors.faint, fontSize: 12.5 },
   note: { color: colors.muted, fontSize: 12.5, fontWeight: '700' },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, minHeight: 40 },
+  stepText: { color: colors.text, fontSize: 15, flex: 1 },
 });

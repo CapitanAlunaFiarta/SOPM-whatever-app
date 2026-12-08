@@ -631,6 +631,51 @@ if (ok) {
     await visible(page.getByText('Utilizatori blocați')).first().waitFor({ state: 'detached' });
   });
 
+  await step('repetare luni/miercuri/vineri cu checklist; provocare săptămânală cu o prietenă', async () => {
+    if (!dana) throw new Error('Lipsește prietena din pașii anteriori');
+    await page.goto(`${BASE}/task/new`);
+    await field('Ce vrei să faci?').fill('Antrenament de forță');
+    await button('Activitate fizică / sport').click();
+    await visible(page.getByRole('switch', { name: 'Se repetă' })).click();
+    await visible(page.getByRole('tab', { name: 'săptămâni', exact: true })).click();
+    for (const day of ['Luni', 'Miercuri', 'Vineri']) await visible(page.getByRole('checkbox', { name: day, exact: true })).click();
+    await seen('Revine: Săptămânal · L, Mi, V.');
+    await button('Adaugă un pas').click();
+    await field('Pasul 1').fill('Încălzire');
+    await button('Adaugă un pas').click();
+    await field('Pasul 2').fill('Genuflexiuni');
+    await button('Adaugă activitatea').click();
+    await page.waitForURL((url) => url.pathname !== '/task/new');
+    await seen('Săptămânal · L, Mi, V');
+    await seen('Pași 0/2');
+    await visible(page.getByRole('link', { name: 'Detalii: Antrenament de forță', exact: true })).first().click();
+    await page.waitForURL((url) => url.pathname.startsWith('/activity/'));
+    await seen('Pași (0/2)');
+    await visible(page.getByRole('checkbox', { name: 'Încălzire', exact: true })).click();
+    await seen('Pași (1/2)');
+    const { token } = await api('user', '/users/login', { body: { email: me.email, password: me.password } });
+    const task = (await api('task', '/tasks', { token })).find((item) => item.title === 'Antrenament de forță');
+    if (task?.repeatDays !== 21 || !task.steps?.[0]?.done || task.steps[1]?.done) {
+      throw new Error(`Activitatea salvată greșit: ${JSON.stringify(task)}`);
+    }
+    await button('Închide').click();
+    await waitPath('/tasks');
+
+    await page.goto(`${BASE}/social?section=leaderboard`);
+    await button('Provocare nouă').click();
+    await button('Sport').click();
+    await visible(page.getByRole('checkbox', { name: `@${dana.username}` })).click();
+    await button('Trimite provocarea').click();
+    await seen('Cine face mai mult sport?');
+    await seen(`Așteaptă răspuns: @${dana.username}`);
+    const invite = (await api('task', '/challenges', { token: dana.token })).find((c) => c.title === 'Cine face mai mult sport?');
+    if (invite?.myStatus !== 'INVITED') throw new Error(`Dana nu vede invitația: ${JSON.stringify(invite)}`);
+    await api('task', `/challenges/${invite.id}/accept`, { token: dana.token, body: {} });
+    await page.reload();
+    await seen('Dana Străină');
+    await visible(page.getByText(`Așteaptă răspuns: @${dana.username}`)).first().waitFor({ state: 'detached' });
+  });
+
   await step('invitație în comunitate: cineva cere să participe, organizatorul aprobă', async () => {
     await createTask('Tură de bicicletă', { category: 'Activitate fizică / sport' });
     const from = dialogs.length;

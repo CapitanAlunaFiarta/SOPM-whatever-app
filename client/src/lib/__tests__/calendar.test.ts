@@ -1,5 +1,5 @@
-import { calendarFeedUrl, googleCalendarUrl, googleMapsUrl, googleSubscribeUrl } from '../calendar';
-import { isValidRepeat, monthWeeks, nextDay, occurrences, repeatStepDays } from '../recurrence';
+import { calendarFeedUrl, googleCalendarUrl, googleMapsUrl, googleSubscribeUrl, repeatRule } from '../calendar';
+import { isValidRepeat, monthWeeks, nextDay, occurrences, repeatStepDays, weekdayBit } from '../recurrence';
 
 const weekly = { dueDate: '2026-12-05', isRecurring: true, repeatEvery: 2, repeatUnit: 'WEEK' as const, status: 'Upcoming' as const };
 
@@ -13,6 +13,19 @@ describe('recurrence', () => {
     // Serverele vechi nu trimit intervalul: zilnic.
     expect(occurrences({ dueDate: '2026-12-30', isRecurring: true, status: 'Upcoming' }, '2026-12-29', '2027-01-01'))
       .toEqual(['2026-12-30', '2026-12-31', '2027-01-01']);
+  });
+
+  it('repeats on the chosen weekdays, every N weeks', () => {
+    // Luni, miercuri, vineri (1 + 4 + 16); scadența e miercuri 2 decembrie 2026.
+    const mwf = { ...weekly, dueDate: '2026-12-02', repeatEvery: 1, repeatDays: 21 };
+    expect(occurrences(mwf, '2026-12-01', '2026-12-13')).toEqual(['2026-12-02', '2026-12-04', '2026-12-07', '2026-12-09', '2026-12-11']);
+    // La 2 săptămâni: săptămâna scadenței, apoi cea de peste două.
+    expect(occurrences({ ...mwf, repeatEvery: 2 }, '2026-12-01', '2026-12-20')).toEqual(['2026-12-02', '2026-12-04', '2026-12-14', '2026-12-16', '2026-12-18']);
+    expect(occurrences({ ...mwf, repeatEvery: 2 }, '2026-12-21', '2026-12-31')).toEqual(['2026-12-28', '2026-12-30']);
+    expect(weekdayBit('2026-12-07')).toBe(1);
+    expect(weekdayBit('2026-12-13')).toBe(64);
+    expect(repeatRule(mwf)).toBe('FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE,FR');
+    expect(repeatRule({ repeatEvery: 3, repeatUnit: 'DAY', repeatDays: 21 })).toBe('FREQ=DAILY;INTERVAL=3');
   });
 
   it('keeps one-off, finished and canceled activities on their own day', () => {

@@ -161,6 +161,12 @@ public class TaskController {
         return Map.of("ok", true);
     }
 
+    /** Bifează sau debifează un sub-pas (orice membru). Întoarce activitatea. */
+    @PostMapping("/{id}/steps/{stepId}")
+    public Map<String, Object> toggleStep(@AuthenticationPrincipal AuthUser user, @PathVariable long id, @PathVariable long stepId) {
+        return tasks.toggleStep(user, id, stepId);
+    }
+
     @DeleteMapping("/{id}")
     public Map<String, Object> delete(@AuthenticationPrincipal AuthUser user, @PathVariable long id) {
         tasks.delete(user, id);
@@ -187,7 +193,11 @@ public class TaskController {
             /** La câte zile/săptămâni revine o activitate recurentă; lipsă = 1 (zilnic, ca la clienții vechi). */
             Integer repeatEvery,
             /** DAY sau WEEK; lipsă = DAY. */
-            String repeatUnit) {
+            String repeatUnit,
+            /** La WEEK: zilele în care revine (luni = 1, marți = 2, … duminică = 64); lipsă/0 = la N săptămâni după finalizare. */
+            Integer repeatDays,
+            /** Sub-pașii (checklist), în ordine; null = clientul nu știe de pași (rămân cei salvați). */
+            List<String> steps) {
     }
 
     public record MessageRequest(

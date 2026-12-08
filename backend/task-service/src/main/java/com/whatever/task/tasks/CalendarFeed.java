@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -15,8 +16,10 @@ import java.util.Locale;
 public final class CalendarFeed {
     /** Un eveniment din calendar: o activitate, cu ziua de început (scadența curentă). */
     public record Event(long id, String title, String description, LocalDate start, boolean recurring, int every,
-                        String unit, Double latitude, Double longitude, Instant updated, String url) {
+                        String unit, int days, Double latitude, Double longitude, Instant updated, String url) {
     }
+
+    private static final List<String> BYDAY = List.of("MO", "TU", "WE", "TH", "FR", "SA", "SU");
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.BASIC_ISO_DATE;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
@@ -42,7 +45,7 @@ public final class CalendarFeed {
             line(out, "DTSTAMP:" + STAMP.format(event.updated() == null ? now : event.updated()));
             line(out, "DTSTART;VALUE=DATE:" + DAY.format(event.start()));
             line(out, "DTEND;VALUE=DATE:" + DAY.format(event.start().plusDays(1)));
-            if (event.recurring()) line(out, "RRULE:" + rule(event.every(), event.unit()));
+            if (event.recurring()) line(out, "RRULE:" + rule(event.every(), event.unit(), event.days()));
             line(out, "SUMMARY:" + text(event.title()));
             String details = event.description() == null ? "" : event.description().strip();
             if (event.url() != null) details = details.isEmpty() ? openLabel + ": " + event.url()
@@ -61,9 +64,14 @@ public final class CalendarFeed {
         return out.toString();
     }
 
-    /** Regula de repetare: la fiecare N zile (DAILY) sau N săptămâni (WEEKLY). */
-    public static String rule(int every, String unit) {
-        return "FREQ=" + ("WEEK".equals(unit) ? "WEEKLY" : "DAILY") + ";INTERVAL=" + Math.max(1, every);
+    /** Regula de repetare: la fiecare N zile (DAILY) sau N săptămâni (WEEKLY), la cele săptămânale și în zilele alese. */
+    public static String rule(int every, String unit, int days) {
+        boolean weekly = "WEEK".equals(unit);
+        String rule = "FREQ=" + (weekly ? "WEEKLY" : "DAILY") + ";INTERVAL=" + Math.max(1, every);
+        if (!weekly || days == 0) return rule;
+        List<String> chosen = new ArrayList<>();
+        for (int day = 0; day < 7; day++) if ((days & (1 << day)) != 0) chosen.add(BYDAY.get(day));
+        return rule + ";BYDAY=" + String.join(",", chosen);
     }
 
     /** Text RFC 5545: \ ; , se scapă, iar rândurile noi devin \n. */

@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { ChallengesSection } from '@/components/ChallengesSection';
 import { CATEGORY_ICONS, isCategory } from '@/components/categories';
 import { communityPreview } from '@/components/CommunityMessage';
 import { FavorsSection } from '@/components/FavorsSection';
@@ -320,6 +321,8 @@ function LeaderboardSection() {
     .filter((entry) => scope === 'all' || entry.username === user?.username || friendNames.has(entry.username));
   return (
     <View style={{ gap: 8 }}>
+      <ChallengesSection />
+      <AppText variant="heading">{t('leaderboard.title')}</AppText>
       {leaderboard.error ? <Banner text={errorMessage(leaderboard.error)} /> : null}
       <ChipGroup options={['all', 'friends'] as const} value={scope} onChange={setScope}
         labels={{ all: t('leaderboard.all'), friends: t('leaderboard.friendsOnly') }} />

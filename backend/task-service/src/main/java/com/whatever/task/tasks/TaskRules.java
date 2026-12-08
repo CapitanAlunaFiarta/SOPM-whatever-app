@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /** Reguli pure (fără bază de date): valori permise, distanță, streak zilnic, freeze-uri lunare. */
@@ -36,6 +37,9 @@ public final class TaskRules {
     public static final List<String> REPEAT_UNITS = List.of("DAY", "WEEK");
     public static final int MAX_REPEAT_DAYS = 365;
     public static final int MAX_REPEAT_WEEKS = 52;
+    /** Toate zilele săptămânii în masca repeat_days (luni = bitul 0 … duminică = bitul 6). */
+    public static final int ALL_DAYS = 127;
+    public static final int MAX_STEPS = 20;
 
     private TaskRules() {
     }
@@ -153,8 +157,47 @@ public final class TaskRules {
 
     /** Data la care revine o activitate recurentă finalizată azi: peste N zile sau N săptămâni. */
     public static LocalDate nextDue(LocalDate today, int every, String unit) {
+        return nextDue(today, every, unit, 0);
+    }
+
+    /**
+     * Cu zile alese (doar la WEEK): următoarea zi aleasă din săptămâna de azi, altfel prima zi aleasă din săptămâna
+     * care vine peste N săptămâni. Fără zile alese: peste N zile sau N săptămâni.
+     */
+    public static LocalDate nextDue(LocalDate today, int every, String unit, int days) {
         int step = Math.max(1, every);
-        return "WEEK".equals(unit) ? today.plusWeeks(step) : today.plusDays(step);
+        if (!"WEEK".equals(unit)) return today.plusDays(step);
+        if ((days & ALL_DAYS) == 0) return today.plusWeeks(step);
+        int weekday = today.getDayOfWeek().getValue() - 1;
+        for (int day = weekday + 1; day < 7; day++) {
+            if ((days & (1 << day)) != 0) return today.plusDays(day - weekday);
+        }
+        return onDays(today.minusDays(weekday).plusWeeks(step), days);
+    }
+
+    /** Prima zi de la `from` (inclusiv) care e una dintre zilele alese; fără zile alese, chiar `from`. */
+    public static LocalDate onDays(LocalDate from, int days) {
+        if ((days & ALL_DAYS) == 0) return from;
+        LocalDate day = from;
+        while ((days & (1 << (day.getDayOfWeek().getValue() - 1))) == 0) day = day.plusDays(1);
+        return day;
+    }
+
+    /** Zilele alese contează doar la repetarea săptămânală; în rest sunt 0. Peste 127 sau negativ → 400. */
+    public static int repeatDays(Integer value, String unit) {
+        int days = value == null ? 0 : value;
+        if (days < 0 || days > ALL_DAYS) throw new ApiException(400, "Zile de repetare invalide.");
+        return "WEEK".equals(unit) ? days : 0;
+    }
+
+    /** Sub-pașii trimiși de client, fără spații la capete și fără cei goi; cel mult 20, fiecare de cel mult 200 de caractere. */
+    public static List<String> steps(List<String> values) {
+        if (values == null) return null;
+        List<String> steps = values.stream().filter(Objects::nonNull).map(String::strip).filter(step -> !step.isEmpty()).toList();
+        if (steps.size() > MAX_STEPS || steps.stream().anyMatch(step -> step.length() > 200)) {
+            throw new ApiException(400, "O activitate poate avea cel mult 20 de pași, fiecare de cel mult 200 de caractere.");
+        }
+        return steps;
     }
 
     /** Descrierea fără spații la capete; lipsă → text gol. */
