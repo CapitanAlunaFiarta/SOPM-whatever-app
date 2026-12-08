@@ -28,6 +28,8 @@ env:
   ADMIN_PASSWORD: ci-admin-password-123
   MAIL_PROVIDER: log
   PUBLIC_URL: http://localhost:5173
+  # Testele API și UI creează peste 10 conturi de pe același IP (limita de producție).
+  REGISTER_LIMIT_PER_HOUR: 50
 
 jobs:
   backend:
