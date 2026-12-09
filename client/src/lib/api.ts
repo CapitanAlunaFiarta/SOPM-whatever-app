@@ -2,7 +2,7 @@ import { currentLanguage, translate } from '../i18n/core';
 
 import { API_URLS, REQUEST_TIMEOUT_MS, type ApiService } from './config';
 import * as storage from './storage';
-import type { Session } from './types';
+import type { Ban, Session } from './types';
 
 const REFRESH_KEY = 'whatever.refreshToken';
 
@@ -30,6 +30,13 @@ let sessionExpiredHandler: (() => void) | null = null;
 
 export function onSessionExpired(handler: (() => void) | null): void {
   sessionExpiredHandler = handler;
+}
+
+let bannedHandler: ((ban: Ban) => void) | null = null;
+
+/** Serverul răspunde 403 cu motivul și perioada când contul primește ban: aplicația trece pe pagina de ban. */
+export function onBanned(handler: ((ban: Ban) => void) | null): void {
+  bannedHandler = handler;
 }
 
 async function loadRefreshToken(): Promise<string | null> {
@@ -173,6 +180,7 @@ export async function request<T>(service: ApiService, path: string, options: Req
     await forgetSession();
     sessionExpiredHandler?.();
   }
+  if (response.status === 403 && data?.ban) bannedHandler?.(data.ban);
   if (!response.ok) {
     throw new ApiError(response.status, data?.error ?? translate('error.server', { status: response.status }));
   }

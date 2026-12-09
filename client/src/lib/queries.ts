@@ -11,7 +11,7 @@ import { currentPosition } from './location';
 import type {
   ActivityChat, ActivityDays, ActivityPreview, AdminReport, AdminUser, BlockedUser, Category, Challenge, CalendarLink, CalendarMonth, ChatMessage, CompletionResult, Conversation,
   DirectMessage, DirectThread, Favor, FavorInput, FavorList, Friend, FriendStatus, LeaderboardEntry, Profile, Reaction, Recap, Session,
-  ReportReason, ReportTarget, Task, TaskInput, TaskMessage, User,
+  ReportReason, ReportTarget, Task, TaskInput, TaskMessage, User, Verdict,
 } from './types';
 
 export const keys = {
@@ -41,11 +41,12 @@ export const keys = {
   challenges: ['challenges'] as const,
 };
 
-export function useMe() {
+export function useMe(refetchInterval?: number) {
   const { updateUser, status } = useAuth();
   return useQuery({
     queryKey: keys.me,
     enabled: status === 'signedIn',
+    refetchInterval,
     queryFn: async () => {
       const me = await request<User>('user', '/users/me');
       updateUser(me);
@@ -596,10 +597,10 @@ export function useAdminReports(enabled: boolean) {
 export function useResolveReport() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, deleteMessage }: { id: number; deleteMessage: boolean }) =>
-      request('user', `/admin/reports/${id}/resolve`, { method: 'POST', body: { deleteMessage } }),
+    mutationFn: ({ id, ...decision }: { id: number; verdict: Verdict; days?: number; note: string; deleteMessage: boolean }) =>
+      request('user', `/admin/reports/${id}/resolve`, { method: 'POST', body: decision }),
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: keys.adminReports }),
-      client.invalidateQueries({ queryKey: keys.chat })]),
+      client.invalidateQueries({ queryKey: keys.adminUsers }), client.invalidateQueries({ queryKey: keys.chat })]),
   });
 }
 
@@ -668,7 +669,7 @@ export function useAdminAction() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ email, action, newPassword }: {
-      email: string; action: 'bonus-streak' | 'reset-freezes' | 'password' | 'delete' | 'clear-profile'; newPassword?: string;
+      email: string; action: 'bonus-streak' | 'reset-freezes' | 'password' | 'delete' | 'clear-profile' | 'unban'; newPassword?: string;
     }) => {
       const path = `/admin/users/${encodeURIComponent(email)}`;
       if (action === 'delete') return request('user', path, { method: 'DELETE' });

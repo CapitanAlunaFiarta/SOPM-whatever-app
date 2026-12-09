@@ -869,6 +869,69 @@ async function main() {
     && resolveTwice.status === 404 && !stillOpen.some((r) => r.id === chatReport[0]?.id || r.id === profileReport?.id)
     && !chatAfterModeration.some((m) => m.id === filMessage?.id), [resolveChat.status, resolveProfile.status, resolveTwice.status]);
 
+  // --- decizia la rapoarte: nevinovat / vinovat parțial (ban pe zile) / ban total; cu ban vezi doar pagina de ban
+  const userG = { fullName: 'Gelu Test', username: `gelu_${run}`, email: `gelu_${run}@example.com`, password };
+  const tokenG = (await call('POST', `${USER}/users/register`, { body: userG })).json?.token;
+  await call('POST', `${USER}/chat`, { token: tokenG, body: { text: `Spam de la Gelu ${run}` } });
+  const geluMessage = (await call('GET', `${USER}/chat`, { token: tokenA })).json?.find((m) => m.text === `Spam de la Gelu ${run}`);
+  const reportGelu = async (body) => {
+    await call('POST', `${USER}/reports`, { token: tokenA, body });
+    return ((await call('GET', `${USER}/admin/reports`, { token: adminToken })).json ?? [])
+      .find((r) => r.reported === userG.username && r.kind === body.kind);
+  };
+  const decide = (report, body) => call('POST', `${USER}/admin/reports/${report?.id}/resolve`, { token: adminToken, body });
+  const geluChat = await reportGelu({ kind: 'CHAT', messageId: geluMessage?.id, reason: 'SPAM' });
+  const geluProfile = await reportGelu({ kind: 'USER', username: userG.username, reason: 'HARASSMENT' });
+  const noDays = await decide(geluChat, { verdict: 'PARTIAL', note: 'Spam' });
+  const tooManyDays = await decide(geluChat, { verdict: 'PARTIAL', days: 400, note: 'Spam' });
+  const noNote = await decide(geluChat, { verdict: 'TOTAL', note: '  ' });
+  const badVerdict = await decide(geluChat, { verdict: 'POATE' });
+  check('decizie: la ban zilele (1–365) și motivul sunt obligatorii; decizie necunoscută → 400',
+    [noDays, tooManyDays, noNote, badVerdict].every((r) => r.status === 400),
+    [noDays.status, tooManyDays.status, noNote.status, badVerdict.status]);
+  const innocent = await decide(geluProfile, { verdict: 'INNOCENT', note: 'Glumă între prieteni' });
+  const gAfterInnocent = await call('GET', `${USER}/users/me`, { token: tokenG });
+  check('nevinovat: raportul se închide, iar contul rămâne fără ban', innocent.status === 200 && gAfterInnocent.json?.ban === null,
+    [innocent.status, gAfterInnocent.json?.ban]);
+  const partial = await decide(geluChat, { verdict: 'PARTIAL', days: 3, note: 'Spam în comunitate', deleteMessage: true });
+  const gMe = await call('GET', `${USER}/users/me`, { token: tokenG });
+  const banDays = (Date.parse(gMe.json?.ban?.until) - Date.parse(gMe.json?.ban?.since)) / 86_400_000;
+  const chatAfterBan = (await call('GET', `${USER}/chat`, { token: tokenA })).json ?? [];
+  check('vinovat parțial: ban de 3 zile cu motivul, în /users/me; mesajul raportat e șters', partial.status === 200
+    && gMe.json?.ban?.reason === 'Spam în comunitate' && Math.round(banDays) === 3
+    && !chatAfterBan.some((m) => m.id === geluMessage?.id), [partial.status, gMe.json?.ban]);
+  await sleep(1200); // task-service recitește lista de ban-uri (BANS_CACHE_MS în CI)
+  const gChat = await call('GET', `${USER}/chat`, { token: tokenG });
+  const gTasks = await call('GET', `${TASK}/tasks`, { token: tokenG });
+  const gLogin = await call('POST', `${USER}/users/login`, { body: { email: userG.email, password } });
+  const gLogout = await call('POST', `${USER}/users/logout`, { token: tokenG, body: { refreshToken: gLogin.json?.refreshToken } });
+  check('cu ban: 403 cu motivul în ambele servicii; se poate conecta (vede ban-ul) și deconecta',
+    gChat.status === 403 && gChat.json?.ban?.reason === 'Spam în comunitate' && gTasks.status === 403
+    && gTasks.json?.ban?.until === gMe.json?.ban?.until && gLogin.status === 200 && gLogin.json?.user?.ban?.reason === 'Spam în comunitate'
+    && gLogout.status === 200, [gChat.status, gTasks.status, gTasks.json, gLogin.status, gLogout.status]);
+  const total = await decide(await reportGelu({ kind: 'USER', username: userG.username, reason: 'OTHER' }), { verdict: 'TOTAL', note: 'Repetat' });
+  const shorter = await decide(await reportGelu({ kind: 'USER', username: userG.username, reason: 'SPAM' }),
+    { verdict: 'PARTIAL', days: 1, note: 'Mai puțin' });
+  const gTotal = (await call('GET', `${USER}/users/me`, { token: tokenG })).json?.ban;
+  const listed = ((await call('GET', `${USER}/admin/users`, { token: adminToken })).json ?? []).find((u) => u.username === userG.username);
+  check('ban total: fără dată de final; o decizie mai scurtă după el nu îl scurtează; adminul îl vede în listă',
+    total.status === 200 && shorter.status === 200 && gTotal?.until === null && gTotal?.reason === 'Repetat'
+    && listed?.ban?.until === null, [total.status, shorter.status, gTotal, listed?.ban]);
+  const adminProfile = await call('POST', `${USER}/reports`, { token: tokenA, body: { kind: 'USER', username: adminLogin.json?.user?.username, reason: 'OTHER' } });
+  const adminReport = ((await call('GET', `${USER}/admin/reports`, { token: adminToken })).json ?? [])
+    .find((r) => r.kind === 'USER' && r.reported === adminLogin.json?.user?.username);
+  const banAdmin = await decide(adminReport, { verdict: 'TOTAL', note: 'Test' });
+  await decide(adminReport, { verdict: 'INNOCENT' });
+  const unbanByUser = await call('POST', `${USER}/admin/users/${encodeURIComponent(userG.email)}/unban`, { token: tokenA });
+  const unban = await call('POST', `${USER}/admin/users/${encodeURIComponent(userG.email)}/unban`, { token: adminToken });
+  await sleep(1200);
+  const gFree = await call('GET', `${USER}/users/me`, { token: tokenG });
+  const gTasksAgain = await call('GET', `${TASK}/tasks`, { token: tokenG });
+  check('adminul nu primește ban; doar adminul scoate ban-ul, după care contul merge din nou',
+    adminProfile.status === 200 && banAdmin.status === 400 && unbanByUser.status === 403 && unban.status === 200
+    && gFree.json?.ban === null && gTasksAgain.status === 200,
+  [adminProfile.status, banAdmin.status, unbanByUser.status, unban.status, gFree.json?.ban, gTasksAgain.status]);
+
   await call('POST', `${USER}/chat`, { token: tokenF, body: { text: `Încă un mesaj de la Fil ${run}` } });
   const exportF = await call('GET', `${USER}/users/me/export`, { token: tokenF });
   check('export: JSON cu datele mele, ca fișier, fără parolă', exportF.status === 200

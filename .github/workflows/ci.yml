@@ -30,6 +30,8 @@ env:
   PUBLIC_URL: http://localhost:5173
   # Testele API și UI creează peste 10 conturi de pe același IP (limita de producție).
   REGISTER_LIMIT_PER_HOUR: 50
+  # Testele verifică imediat un ban dat sau scos; în producție lista din memorie se recitește la 30 s.
+  BANS_CACHE_MS: 500
 
 jobs:
   backend:

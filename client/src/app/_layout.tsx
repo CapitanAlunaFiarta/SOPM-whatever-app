@@ -80,12 +80,14 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { status, message, retry, signOut } = useAuth();
+  const { status, message, retry, signOut, user } = useAuth();
   const { t, ready } = useI18n();
+  // Un cont cu ban vede doar pagina de ban (serverul îi refuză oricum restul cererilor).
+  const banned = status === 'signedIn' && Boolean(user?.ban);
   // Cât timp sesiunea se reface (loading/offline) ambele grupuri rămân accesibile, ca un link
   // direct (ex. /task/12 sau un refresh în browser) să nu fie redirecționat către „Acasă”.
   // Ecranele rămân acoperite de overlay până se știe dacă utilizatorul e autentificat.
-  const appAvailable = status !== 'signedOut';
+  const appAvailable = status !== 'signedOut' && !banned;
   const authAvailable = status !== 'signedIn';
 
   // Splash-ul rămâne până se știu și sesiunea, și limba aleasă (citită din SecureStore pe telefon).
@@ -102,6 +104,10 @@ function RootNavigator() {
         headerTintColor: colors.text,
         headerTitleStyle: { fontWeight: '800' },
       }}>
+        {/* Primul ecran disponibil e cel deschis după o redirecționare, deci pagina de ban stă prima. */}
+        <Stack.Protected guard={banned}>
+          <Stack.Screen name="ban" />
+        </Stack.Protected>
         <Stack.Protected guard={appAvailable}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="task/new" options={{ ...modalOptions, title: t('task.newTitle') }} />
