@@ -120,6 +120,12 @@ Aplicația e în română, engleză și spaniolă.
   schimbare aplicația se repornește (pe web pagina se reîncarcă), pentru că stilurile se calculează o dată, la pornire.
   Culorile temei luminoase au cel puțin 4,5:1 contrast pe carduri; harta zilelor active și barele de focus au trepte
   verificate separat pentru fiecare temă.
+- **Mascota** (Acasă, lângă salut): un leneș mov animat cu [Rive](https://rive.app), din `client/assets/mascot.riv`.
+  Tot comportamentul e în fișier (scripturi Rive): clipește, are mici gesturi când stă degeaba, urmărește cu privirea
+  degetul/mouse-ul de deasupra lui și face cu mâna când e atins. Pe telefon îl desenează `@rive-app/react-native`
+  (modul nativ, intră în APK), pe web `@rive-app/react-canvas`, cu `rive.wasm` servit de pe site (nu de pe un CDN).
+  Fișierul e exportat dintr-un cont Rive gratuit, așa că la fiecare pornire arată ~2 s ecranul „RIVE” în locul mascotei;
+  un export dintr-un plan plătit nu îl mai are și se pune peste același fișier.
 - **Limbi**: română, engleză, spaniolă. Aplicația pornește în limba telefonului/browserului (altfel engleză) și ține minte
   alegerea din Profil sau de pe ecranele de autentificare. Trimite `Accept-Language`, iar serverele traduc mesajele de eroare
   (`i18n/messages.tsv` din fiecare serviciu) și emailul de resetare a parolei.
