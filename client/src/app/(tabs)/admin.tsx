@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/components/theme';
 import { Avatar } from '@/components/Avatar';
+import { EvidenceList } from '@/components/EvidenceList';
 import { AppText, Badge, Banner, Button, Card, ChipGroup, EmptyState, Row, Screen, TextField, ToggleRow } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirmAction } from '@/lib/dialogs';
-import { useAdminAction, useAdminReports, useAdminUsers, useResolveReport } from '@/lib/queries';
+import { useAdminAction, useAdminReports, useAdminUsers, useReportEvidence, useResolveReport } from '@/lib/queries';
 import { VERDICTS, type AdminReport, type AdminUser, type Verdict } from '@/lib/types';
 
 export default function AdminScreen() {
@@ -21,6 +22,7 @@ export default function AdminScreen() {
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [passwordFor, setPasswordFor] = useState<AdminUser | null>(null);
+  const [evidenceFor, setEvidenceFor] = useState<number | null>(null);
 
   const visible = useMemo(() => (users.data ?? []).filter((item) =>
     `${item.fullName} ${item.username} ${item.email}`.toLowerCase().includes(query.trim().toLowerCase())), [users.data, query]);
@@ -66,6 +68,14 @@ export default function AdminScreen() {
               <Badge tone="danger" icon="ban-outline" text={item.ban.until
                 ? t('admin.bannedUntil', { date: formatTime(item.ban.until) }) : t('verdict.TOTAL')} />
               <AppText variant="small">{item.ban.reason}</AppText>
+              {item.ban.evidence?.length ? (
+                <>
+                  <Button compact variant="ghost" icon={evidenceFor === item.id ? 'chevron-up' : 'chevron-down'}
+                    title={t('admin.evidenceToggle', { count: item.ban.evidence.length })}
+                    onPress={() => setEvidenceFor(evidenceFor === item.id ? null : item.id)} />
+                  {evidenceFor === item.id ? <EvidenceList items={item.ban.evidence} /> : null}
+                </>
+              ) : null}
             </View>
           ) : null}
           <AppText variant="small">
@@ -137,6 +147,7 @@ function ReportsSection() {
 function VerdictModal({ report, onClose }: { report: AdminReport | null; onClose: () => void }) {
   const { t } = useI18n();
   const resolve = useResolveReport();
+  const evidence = useReportEvidence(report?.id);
   const [verdict, setVerdict] = useState<Verdict>('INNOCENT');
   const [days, setDays] = useState('7');
   const [note, setNote] = useState('');
@@ -167,6 +178,15 @@ function VerdictModal({ report, onClose }: { report: AdminReport | null; onClose
         <Card style={styles.dialog}>
           <AppText variant="heading">{t('admin.verdictTitle', { username: report?.reported ?? '—' })}</AppText>
           {error ? <Banner text={error} /> : null}
+          {report?.reported ? (
+            <>
+              <AppText variant="label">{t('admin.evidence', { username: report.reported })}</AppText>
+              <ScrollView style={styles.evidence} nestedScrollEnabled>
+                {evidence.data ? <EvidenceList items={evidence.data} />
+                  : <AppText variant="muted">{evidence.error ? errorMessage(evidence.error) : t('common.loading')}</AppText>}
+              </ScrollView>
+            </>
+          ) : null}
           {/* Fără un cont raportat (ex. autorul și-a șters contul) nu are cine primi ban. */}
           <ChipGroup options={report?.reported ? VERDICTS : (['INNOCENT'] as const)} value={verdict} onChange={setVerdict}
             labels={{ INNOCENT: t('verdict.INNOCENT'), PARTIAL: t('verdict.PARTIAL'), TOTAL: t('verdict.TOTAL') }} />
@@ -232,4 +252,5 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   dialog: { width: '100%', maxWidth: 420, borderColor: colors.indigo },
   report: { gap: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
+  evidence: { maxHeight: 220 },
 });

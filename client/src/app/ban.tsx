@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 
+import { EvidenceList } from '@/components/EvidenceList';
 import { colors } from '@/components/theme';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { useI18n } from '@/i18n';
@@ -14,7 +16,11 @@ import { useMe } from '@/lib/queries';
 export default function BanScreen() {
   const { t, tp, formatTime } = useI18n();
   const { user, signOut } = useAuth();
-  useMe(60_000);
+  const { refetch } = useMe(60_000);
+  // Venit aici după un 403, ban-ul nu are încă dovezile: le aducem imediat din /users/me.
+  useEffect(() => {
+    refetch();
+  }, [refetch]);
   const ban = user?.ban;
   if (!ban) return null;
   const days = ban.until ? Math.round((Date.parse(ban.until) - Date.parse(ban.since)) / 86_400_000) : 0;
@@ -32,6 +38,12 @@ export default function BanScreen() {
         </AppText>
         <AppText variant="muted">{t(ban.until ? 'ban.untilHint' : 'ban.permanentHint')}</AppText>
       </Card>
+      {ban.evidence?.length ? (
+        <Card>
+          <AppText variant="label">{t('ban.evidence')}</AppText>
+          <EvidenceList items={ban.evidence} />
+        </Card>
+      ) : null}
       <Button title={t('common.signOut')} variant="secondary" icon="log-out-outline" onPress={signOut} />
     </Screen>
   );

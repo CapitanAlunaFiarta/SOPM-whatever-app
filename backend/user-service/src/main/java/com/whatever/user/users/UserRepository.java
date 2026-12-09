@@ -1,5 +1,8 @@
 package com.whatever.user.users;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.whatever.user.security.BanList;
 import com.whatever.user.web.ApiException;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +25,7 @@ import java.util.Optional;
 @Repository
 public class UserRepository {
     public static final int MONTHLY_FREEZES = 3;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final JdbcTemplate db;
     private final ZoneId zone;
@@ -106,7 +110,19 @@ public class UserRepository {
         Instant since = instant(row.get("banned_at"));
         Instant until = instant(row.get("banned_until"));
         if (since == null || (until != null && !until.isAfter(Instant.now()))) return null;
-        return new BanList.Ban(String.valueOf(row.get("ban_reason")), since, until).view();
+        Map<String, Object> ban = new BanList.Ban(String.valueOf(row.get("ban_reason")), since, until).view();
+        ban.put("evidence", evidence(row.get("ban_evidence")));
+        return ban;
+    }
+
+    /** Dovezile salvate la ban (JSON din coloana jsonb; driverul îl dă ca PGobject, al cărui toString e textul). */
+    static List<Object> evidence(Object json) {
+        if (json == null) return List.of();
+        try {
+            return JSON.readValue(json.toString(), new TypeReference<List<Object>>() { });
+        } catch (JsonProcessingException e) {
+            return List.of();
+        }
     }
 
     static Instant instant(Object value) {

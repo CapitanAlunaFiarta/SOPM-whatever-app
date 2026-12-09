@@ -1,5 +1,7 @@
 package com.whatever.user.admin;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.whatever.user.auth.RefreshTokenService;
 import com.whatever.user.security.AuthUser;
 import com.whatever.user.security.BanList;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.sql.Date;
 import java.sql.Types;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +42,8 @@ public class AdminController {
     private final RefreshTokenService refreshTokens;
     private final BanList bans;
     static final int MAX_BAN_DAYS = 365;
+    static final int EVIDENCE_LIMIT = 20;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     public AdminController(JdbcTemplate db, UserRepository users, PasswordEncoder encoder,
                            RefreshTokenService refreshTokens, BanList bans) {
@@ -137,8 +142,7 @@ public class AdminController {
         ResolveRequest decision = request == null ? new ResolveRequest(null, null, null, null) : request;
         String verdict = decision.verdict() == null ? "INNOCENT" : decision.verdict();
         String note = decision.note() == null ? "" : decision.note().trim();
-        List<Map<String, Object>> found = db.queryForList(
-                "SELECT kind, message_id, reported_email FROM reports WHERE id = ? AND resolved_at IS NULL", id);
+        List<Map<String, Object>> found = db.queryForList("SELECT * FROM reports WHERE id = ? AND resolved_at IS NULL", id);
         if (found.isEmpty()) throw new ApiException(404, "Raportul nu există.");
         String kind = String.valueOf(found.get(0).get("kind"));
         Object messageId = found.get(0).get("message_id");
@@ -153,11 +157,12 @@ public class AdminController {
             if (target == null) throw new ApiException(400, "Utilizatorul raportat nu mai există.");
             if ("ADMIN".equals(target.get("role"))) throw new ApiException(400, "Administratorul nu poate primi ban.");
             // Un ban activ mai lung (sau total) rămâne: o decizie nouă doar îl prelungește, nu îl scurtează.
+            // Dovezile se copiază acum, înainte ca mesajul raportat să fie (eventual) șters mai jos.
             db.update("UPDATE users SET banned_at = now(), banned_until = now() + make_interval(days => CAST(? AS int)), "
-                            + "ban_reason = ? WHERE email = ? AND NOT (banned_at IS NOT NULL AND (banned_until IS NULL "
-                            + "OR (banned_until > now() AND CAST(? AS int) IS NOT NULL "
+                            + "ban_reason = ?, ban_evidence = CAST(? AS jsonb) WHERE email = ? AND NOT (banned_at IS NOT NULL "
+                            + "AND (banned_until IS NULL OR (banned_until > now() AND CAST(? AS int) IS NOT NULL "
                             + "AND banned_until >= now() + make_interval(days => CAST(? AS int)))))",
-                    new SqlParameterValue(Types.INTEGER, days), note, target.get("email"),
+                    new SqlParameterValue(Types.INTEGER, days), note, json(evidence(found.get(0))), target.get("email"),
                     new SqlParameterValue(Types.INTEGER, days), new SqlParameterValue(Types.INTEGER, days));
         }
         if (Boolean.TRUE.equals(decision.deleteMessage()) && messageId != null) {
@@ -179,10 +184,72 @@ public class AdminController {
     /** Scoate ban-ul (parțial sau total) mai devreme. */
     @PostMapping("/users/{email}/unban")
     public Map<String, Object> unban(@PathVariable String email) {
-        int updated = db.update("UPDATE users SET banned_at = NULL, banned_until = NULL, ban_reason = NULL WHERE email = ?",
-                UserRepository.normalizeEmail(email));
+        int updated = db.update("UPDATE users SET banned_at = NULL, banned_until = NULL, ban_reason = NULL, ban_evidence = NULL "
+                + "WHERE email = ?", UserRepository.normalizeEmail(email));
         bans.refresh(true);
         return result(updated);
+    }
+
+    /** Dovezile pentru decizia la un raport: ultimele mesaje ale celui raportat (vezi evidence). */
+    @GetMapping("/reports/{id}/evidence")
+    public List<Map<String, Object>> reportEvidence(@PathVariable long id) {
+        List<Map<String, Object>> found = db.queryForList("SELECT * FROM reports WHERE id = ?", id);
+        if (found.isEmpty()) throw new ApiException(404, "Raportul nu există.");
+        return evidence(found.get(0));
+    }
+
+    /**
+     * Ultimele mesaje ale celui raportat, cele mai noi primele, doar de unde le vedea cel care a raportat: din chatul
+     * activității raportate, din conversația privată cu el sau (la comunitate și profil) din chatul comunității.
+     * Mesajul raportat e mereu primul marcat, din textul copiat în raport, chiar dacă între timp a fost șters.
+     */
+    List<Map<String, Object>> evidence(Map<String, Object> report) {
+        Object reported = report.get("reported_email");
+        Object messageId = report.get("message_id");
+        String kind = String.valueOf(report.get("kind"));
+        if (reported == null) return List.of();
+        List<Map<String, Object>> rows = switch (kind) {
+            case "DIRECT" -> db.queryForList("SELECT id, 'DIRECT' AS place, NULL AS title, body AS text, created_at FROM direct_messages "
+                    + "WHERE sender_email = ? AND recipient_email = ? ORDER BY id DESC LIMIT ?",
+                    reported, report.get("reporter_email"), EVIDENCE_LIMIT);
+            case "TASK" -> db.queryForList("SELECT m.id, 'TASK' AS place, t.title, m.body AS text, m.created_at FROM task_messages m "
+                    + "JOIN tasks t ON t.id = m.task_id WHERE m.sender_email = ? "
+                    + "AND m.task_id = (SELECT task_id FROM task_messages WHERE id = ?) ORDER BY m.id DESC LIMIT ?",
+                    reported, messageId, EVIDENCE_LIMIT);
+            default -> db.queryForList("SELECT c.id, 'CHAT' AS place, NULL AS title, c.message_text AS text, c.created_at "
+                    + "FROM chat_messages c JOIN users u ON u.username = c.sender_username WHERE u.email = ? "
+                    + "AND c.sender_role <> 'SYSTEM' ORDER BY c.id DESC LIMIT ?", reported, EVIDENCE_LIMIT);
+        };
+        Map<String, Object> reportedItem = messageId == null || report.get("message_text") == null ? null
+                : evidenceItem(kind, null, report.get("message_text"), null, true);
+        List<Map<String, Object>> messages = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            if (messageId != null && messageId.equals(row.get("id"))) {
+                reportedItem = evidenceItem(kind, row.get("title"), row.get("text"), row.get("created_at"), true);
+            } else {
+                messages.add(evidenceItem(String.valueOf(row.get("place")), row.get("title"), row.get("text"), row.get("created_at"), false));
+            }
+        }
+        if (reportedItem != null) messages.add(0, reportedItem);
+        return messages;
+    }
+
+    private static Map<String, Object> evidenceItem(String place, Object title, Object text, Object at, boolean reported) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("place", place);
+        item.put("title", title);
+        item.put("text", text);
+        item.put("at", UserRepository.isoInstant(at));
+        item.put("reported", reported);
+        return item;
+    }
+
+    private static String json(Object value) {
+        try {
+            return JSON.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static Map<String, Object> result(int updated) {

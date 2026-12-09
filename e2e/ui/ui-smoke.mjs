@@ -914,6 +914,9 @@ if (ok) {
       await visible(page.getByText(profileReport)).first().waitFor({ state: 'detached' });
 
       await decideOn('„Cumpără acum, reducere 90%!”');
+      // Dovezile: ultimele mesaje ale lui Radu, cu cel raportat primul.
+      await seen(`Dovezi: mesajele lui @radu_${run}`);
+      await visible(page.getByText('Raportat', { exact: true })).first().waitFor();
       await button('Vinovat parțial').click();
       await field('Zile de ban (1–365)').fill('3');
       await field('Motiv / descriere').fill('Spam în comunitate');
@@ -939,6 +942,9 @@ if (ok) {
       await visible(page.getByText('Ban', { exact: true })).first().waitFor();
       await seen('Spam în comunitate');
       await seen(/^3 zile, până la /);
+      // Mesajul raportat a fost șters din chat, dar rămâne la dovezi.
+      await seen('Dovezi: mesajele tale pentru care ai primit ban');
+      await seen('Cumpără acum, reducere 90%!');
       if (await visible(page.getByRole('tab')).count()) throw new Error('Cu ban se văd tab-urile aplicației');
       await page.goto(`${BASE}/tasks`);
       await waitPath('/ban');
