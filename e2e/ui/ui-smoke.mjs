@@ -359,6 +359,24 @@ if (ok) {
     await seen(/^\d din \d finalizate$/);
   });
 
+  await step('acasă: mascota (Rive) se desenează, cu fișierele luate de pe site', async () => {
+    const mascot = visible(page.getByRole('img', { name: 'Mascota Whatever, un leneș mov' })).first();
+    await mascot.waitFor();
+    // După ecranul de pornire Rive (~2 s) apare leneșul mov: numărăm pixelii mov din canvas.
+    await eventually(async () => {
+      const purple = await mascot.locator('canvas').evaluate((canvas) => {
+        const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i] > 110 && data[i + 1] < 80 && data[i + 2] > 140) count += 1;
+        return count;
+      });
+      if (purple < 200) throw new Error(`Mascota nu s-a desenat (${purple} pixeli mov)`);
+    });
+    const outside = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name)
+      .filter((name) => /\.(wasm|riv)$/.test(new URL(name).pathname) && !name.startsWith(location.origin)));
+    if (outside.length) throw new Error(`Fișiere Rive luate din afara site-ului: ${outside.join(', ')}`);
+  });
+
   await step('recap lunar pe categorii', async () => {
     await button('Vezi recapul').click();
     await waitPath('/recap');

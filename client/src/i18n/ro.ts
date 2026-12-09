@@ -781,6 +781,8 @@ export const ro = {
   'focus.statsSucceeded': 'Reușite',
   'focus.statsFailed': 'Picate',
   'focus.statsHint': 'Sesiunile sunt păstrate doar pe acest telefon. Renunțările se numără la picate.',
+  // Mascota
+  'home.mascot': 'Mascota Whatever, un leneș mov',
   'plural.days': { one: '{count} zi', few: '{count} zile', other: '{count} de zile' },
   'plural.points': { one: '{count} punct', few: '{count} puncte', other: '{count} de puncte' },
   'plural.accounts': { one: '{count} cont', few: '{count} conturi', other: '{count} de conturi' },

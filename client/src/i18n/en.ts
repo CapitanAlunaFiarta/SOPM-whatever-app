@@ -777,6 +777,8 @@ export const en: Dictionary = {
   'focus.statsSucceeded': 'Succeeded',
   'focus.statsFailed': 'Failed',
   'focus.statsHint': 'Sessions are kept only on this phone. Giving up counts as failed.',
+  // Mascota
+  'home.mascot': 'The Whatever mascot, a purple sloth',
   'plural.days': { one: '{count} day', other: '{count} days' },
   'plural.points': { one: '{count} point', other: '{count} points' },
   'plural.accounts': { one: '{count} account', other: '{count} accounts' },

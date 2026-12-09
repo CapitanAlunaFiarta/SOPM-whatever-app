@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { JoinRequests } from '@/components/JoinRequests';
+import { Mascot } from '@/components/Mascot';
 import { ProgressRing } from '@/components/ProgressRing';
 import { TaskCard } from '@/components/TaskCard';
 import { colors } from '@/components/theme';
@@ -53,7 +54,9 @@ export default function HomeScreen() {
     ? [...recap.data.categories].sort((a, b) => b.count - a.count)[0]?.category : undefined;
 
   return (
+    // Mascota stă „pe” cardul de dedesubt: coboară peste cei 16 px dintre antet și card, plus spațiul de sub tălpi din fișier.
     <Screen title={t('home.greeting', { name: firstName })} subtitle={t('home.subtitle')}
+      right={<View style={{ marginBottom: -19 }}><Mascot width={132} /></View>}
       refreshing={tasks.isRefetching || me.isRefetching}
       onRefresh={() => { tasks.refetch(); me.refetch(); recap.refetch(); }}>
       {tasks.error ? <Banner text={errorMessage(tasks.error)} /> : null}

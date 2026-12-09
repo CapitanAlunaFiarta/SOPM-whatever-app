@@ -9,7 +9,7 @@ const port = Number(process.argv[3] ?? 5173);
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
-  '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.map': 'application/json',
+  '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.map': 'application/json', '.wasm': 'application/wasm',
 };
 
 createServer((req, res) => {
