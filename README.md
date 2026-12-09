@@ -55,8 +55,12 @@ Aplicația e în română, engleză și spaniolă.
   doi (datoriile rămân cum erau).
 - **Decizia la un raport** (Admin → „Decide”): adminul alege **Nevinovat** (nu se întâmplă nimic, iar cel raportat nu
   află de raport), **Vinovat parțial** (ban pentru 1–365 de zile) sau **Ban total** (fără dată de final) și scrie motivul;
-  la nevoie șterge și mesajul raportat. Decizia închide și celelalte rapoarte despre același mesaj sau profil și rămâne
-  salvată pe ele (migrarea `014`). Un ban activ mai lung sau total nu se scurtează printr-o decizie nouă. Cine are ban se
+  la nevoie șterge și mesajul raportat. Ca dovezi, vede ultimele 20 de mesaje ale celui raportat, doar de unde le
+  vedea cel care a raportat (chatul activității, conversația privată cu el sau, la comunitate și profil, comunitatea),
+  cu cel raportat primul (din textul copiat în raport, chiar dacă mesajul a fost șters). La ban, dovezile se copiază
+  odată cu el (`users.ban_evidence`, migrarea `015`) și le văd adminul (în lista de utilizatori) și cel cu ban (pe
+  pagina de ban). Decizia închide și celelalte rapoarte despre același mesaj sau profil și rămâne salvată pe ele
+  (migrarea `014`). Un ban activ mai lung sau total nu se scurtează printr-o decizie nouă. Cine are ban se
   poate conecta, dar vede doar pagina „Ban” cu motivul și perioada (și „Deconectează-te”); ambele servicii îi răspund
   cu 403 la orice altceva. Ban-ul se termină singur la final sau îl scoate adminul din lista de utilizatori („Scoate
   ban-ul”). Serverele țin lista conturilor cu ban în memorie și o recitesc la cel mult 30 s (`BANS_CACHE_MS`), deci un

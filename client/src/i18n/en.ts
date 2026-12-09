@@ -803,6 +803,12 @@ export const en: Dictionary = {
   'admin.unban': 'Lift ban',
   'admin.unbanTitle': 'Lift the ban?',
   'admin.unbanText': '{name} will be able to use the app again.',
+  // Dovezile unui ban
+  'admin.evidence': 'Evidence: messages from @{username}',
+  'admin.evidenceToggle': 'Evidence ({count})',
+  'evidence.reported': 'Reported',
+  'evidence.empty': 'No messages to show.',
+  'ban.evidence': 'Evidence: your messages that led to the ban',
   'plural.days': { one: '{count} day', other: '{count} days' },
   'plural.points': { one: '{count} point', other: '{count} points' },
   'plural.accounts': { one: '{count} account', other: '{count} accounts' },

@@ -803,6 +803,12 @@ export const es: Dictionary = {
   'admin.unban': 'Quitar suspensión',
   'admin.unbanTitle': '¿Quitar la suspensión?',
   'admin.unbanText': '{name} podrá volver a usar la aplicación.',
+  // Dovezile unui ban
+  'admin.evidence': 'Pruebas: mensajes de @{username}',
+  'admin.evidenceToggle': 'Pruebas ({count})',
+  'evidence.reported': 'Denunciado',
+  'evidence.empty': 'No hay mensajes que mostrar.',
+  'ban.evidence': 'Pruebas: tus mensajes que llevaron a la suspensión',
   'plural.days': { one: '{count} día', other: '{count} días' },
   'plural.points': { one: '{count} punto', other: '{count} puntos' },
   'plural.accounts': { one: '{count} cuenta', other: '{count} cuentas' },

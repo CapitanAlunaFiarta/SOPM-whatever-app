@@ -807,6 +807,12 @@ export const ro = {
   'admin.unban': 'Scoate ban-ul',
   'admin.unbanTitle': 'Scoți ban-ul?',
   'admin.unbanText': '{name} va putea folosi din nou aplicația.',
+  // Dovezile unui ban
+  'admin.evidence': 'Dovezi: mesajele lui @{username}',
+  'admin.evidenceToggle': 'Dovezi ({count})',
+  'evidence.reported': 'Raportat',
+  'evidence.empty': 'Nu are mesaje de arătat.',
+  'ban.evidence': 'Dovezi: mesajele tale pentru care ai primit ban',
   'plural.days': { one: '{count} zi', few: '{count} zile', other: '{count} de zile' },
   'plural.points': { one: '{count} punct', few: '{count} puncte', other: '{count} de puncte' },
   'plural.accounts': { one: '{count} cont', few: '{count} conturi', other: '{count} de conturi' },

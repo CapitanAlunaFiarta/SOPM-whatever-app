@@ -11,7 +11,7 @@ import { currentPosition } from './location';
 import type {
   ActivityChat, ActivityDays, ActivityPreview, AdminReport, AdminUser, BlockedUser, Category, Challenge, CalendarLink, CalendarMonth, ChatMessage, CompletionResult, Conversation,
   DirectMessage, DirectThread, Favor, FavorInput, FavorList, Friend, FriendStatus, LeaderboardEntry, Profile, Reaction, Recap, Session,
-  ReportReason, ReportTarget, Task, TaskInput, TaskMessage, User, Verdict,
+  EvidenceMessage, ReportReason, ReportTarget, Task, TaskInput, TaskMessage, User, Verdict,
 } from './types';
 
 export const keys = {
@@ -594,6 +594,15 @@ export function useAdminReports(enabled: boolean) {
 }
 
 /** Administratorul închide un raport, opțional ștergând mesajul raportat. */
+/** Dovezile pentru decizia la un raport: ultimele mesaje ale celui raportat. */
+export function useReportEvidence(id: number | undefined) {
+  return useQuery({
+    queryKey: [...keys.adminReports, id, 'evidence'],
+    enabled: id !== undefined,
+    queryFn: () => request<EvidenceMessage[]>('user', `/admin/reports/${id}/evidence`),
+  });
+}
+
 export function useResolveReport() {
   const client = useQueryClient();
   return useMutation({

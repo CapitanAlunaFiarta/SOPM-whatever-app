@@ -22,7 +22,10 @@ export type User = {
 };
 
 /** Motivul și perioada ban-ului (ISO); until null = ban total, până îl scoate adminul. */
-export type Ban = { reason: string; since: string; until: string | null };
+export type Ban = { reason: string; since: string; until: string | null; evidence?: EvidenceMessage[] };
+
+/** Un mesaj al celui raportat, ca dovadă (cel raportat are reported: true; at lipsește dacă mesajul fusese șters). */
+export type EvidenceMessage = { place: 'CHAT' | 'DIRECT' | 'TASK'; title: string | null; text: string; at: string | null; reported: boolean };
 
 export type Session = {
   token: string;
