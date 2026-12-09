@@ -1,5 +1,6 @@
 package com.whatever.user.users;
 
+import com.whatever.user.security.BanList;
 import com.whatever.user.web.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -8,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -95,7 +97,22 @@ public class UserRepository {
         user.put("bio", row.get("bio") == null ? "" : row.get("bio"));
         user.put("avatarVersion", avatarVersion(row.get("avatar_updated_at")));
         user.put("bestStreak", Math.max(intValue(row.get("best_streak")), effectiveStreak(row)));
+        user.put("ban", activeBan(row));
         return user;
+    }
+
+    /** Ban-ul activ (motivul și perioada; fără dată de final = ban total) sau null. */
+    static Map<String, Object> activeBan(Map<String, Object> row) {
+        Instant since = instant(row.get("banned_at"));
+        Instant until = instant(row.get("banned_until"));
+        if (since == null || (until != null && !until.isAfter(Instant.now()))) return null;
+        return new BanList.Ban(String.valueOf(row.get("ban_reason")), since, until).view();
+    }
+
+    static Instant instant(Object value) {
+        if (value instanceof Timestamp timestamp) return timestamp.toInstant();
+        if (value instanceof java.time.OffsetDateTime time) return time.toInstant();
+        return value instanceof Instant time ? time : null;
     }
 
     /** Versiunea pozei de profil (momentul în care a fost pusă, în milisecunde); null = fără poză. */

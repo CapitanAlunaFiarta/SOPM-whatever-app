@@ -1,5 +1,6 @@
 package com.whatever.task.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.whatever.task.web.I18n;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,13 +22,16 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Configuration
 public class SecurityConfig {
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService, BanList bans) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -45,7 +49,7 @@ public class SecurityConfig {
                                 writeError(request, response, 401, "Autentificare necesară."))
                         .accessDeniedHandler((request, response, ex) ->
                                 writeError(request, response, 403, "Acces interzis.")))
-                .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthFilter(jwtService, bans), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
@@ -76,5 +80,16 @@ public class SecurityConfig {
         response.setContentType("application/json");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write("{\"error\":\"" + text.replace("\"", "'") + "\"}");
+    }
+
+    /** 403 pentru un cont cu ban; aplicația arată pagina de ban din câmpul "ban". */
+    static void writeBanned(HttpServletRequest request, HttpServletResponse response, BanList.Ban ban) throws IOException {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", I18n.translate("Contul tău are ban.", I18n.language(request.getHeader("Accept-Language"))));
+        body.put("ban", ban.view());
+        response.setStatus(403);
+        response.setContentType("application/json");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write(JSON.writeValueAsString(body));
     }
 }

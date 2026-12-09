@@ -17,7 +17,12 @@ export type User = {
   avatarVersion?: number | null;
   /** Cea mai lungă serie de zile la rând. */
   bestStreak?: number;
+  /** Ban activ (dat de admin la un raport); cu ban aplicația arată doar pagina de ban. */
+  ban?: Ban | null;
 };
+
+/** Motivul și perioada ban-ului (ISO); until null = ban total, până îl scoate adminul. */
+export type Ban = { reason: string; since: string; until: string | null };
 
 export type Session = {
   token: string;
@@ -219,6 +224,10 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 /** Ce raportez: un mesaj (din comunitate, privat sau din chatul unei activități) sau profilul cuiva. */
 export type ReportTarget = { kind: 'CHAT' | 'DIRECT' | 'TASK'; messageId: number } | { kind: 'USER'; username: string };
 /** Un raport deschis, în panoul administratorului. */
+/** Decizia adminului la un raport: nevinovat, vinovat parțial (ban pe zile) sau ban total. */
+export const VERDICTS = ['INNOCENT', 'PARTIAL', 'TOTAL'] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
 export type AdminReport = {
   id: number;
   kind: ReportTarget['kind'];

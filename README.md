@@ -50,9 +50,17 @@ Aplicația e în română, engleză și spaniolă.
   „nu există”), nu-ți mai poate cere să intre în activitățile tale, iar tu nu-i mai vezi mesajele din comunitate. Lista
   celor blocați (cu „Deblochează”) e în Profil. Orice mesaj al altcuiva (comunitate, privat, chatul unei activități) sau
   un profil se poate raporta cu un motiv (spam, hărțuire, conținut nepotrivit, altceva); textul se copiază în raport, iar
-  administratorul îl vede în panoul Admin, unde poate șterge mesajul sau închide raportul. La fiecare raport nou
-  adminul primește o notificare (indiferent de tipurile alese), iar pe tab-ul Admin apare câte rapoarte așteaptă.
-  Blocarea anulează și favorurile în desfășurare dintre cei doi (datoriile rămân cum erau).
+  administratorul îl vede în panoul Admin. La fiecare raport nou adminul primește o notificare (indiferent de tipurile
+  alese), iar pe tab-ul Admin apare câte rapoarte așteaptă. Blocarea anulează și favorurile în desfășurare dintre cei
+  doi (datoriile rămân cum erau).
+- **Decizia la un raport** (Admin → „Decide”): adminul alege **Nevinovat** (nu se întâmplă nimic, iar cel raportat nu
+  află de raport), **Vinovat parțial** (ban pentru 1–365 de zile) sau **Ban total** (fără dată de final) și scrie motivul;
+  la nevoie șterge și mesajul raportat. Decizia închide și celelalte rapoarte despre același mesaj sau profil și rămâne
+  salvată pe ele (migrarea `014`). Un ban activ mai lung sau total nu se scurtează printr-o decizie nouă. Cine are ban se
+  poate conecta, dar vede doar pagina „Ban” cu motivul și perioada (și „Deconectează-te”); ambele servicii îi răspund
+  cu 403 la orice altceva. Ban-ul se termină singur la final sau îl scoate adminul din lista de utilizatori („Scoate
+  ban-ul”). Serverele țin lista conturilor cu ban în memorie și o recitesc la cel mult 30 s (`BANS_CACHE_MS`), deci un
+  ban dat sau scos ajunge în task-service cu cel mult atâta întârziere.
 - **Datele mele** (Profil): „Descarcă datele” dă un JSON cu tot ce ai pus în aplicație (activități cu pașii și zilele
   alese, finalizări, prieteni, favoruri, provocări, mesaje; fără parolă, token-uri sau poze);
   „Șterge contul” cere parola și șterge definitiv contul cu activitățile, mesajele și prieteniile lui. Contul de

@@ -883,29 +883,75 @@ if (ok) {
 
   const admin = process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD;
   if (admin) {
-    await step('admin: vede contul nou și raportul; închide raportul', async () => {
+    await step('admin: decide la rapoarte — nevinovat (profil), vinovat parțial 3 zile (mesaj)', async () => {
+      // Al doilea raport, despre profilul lui Radu, de la alt cont: pe el încercăm „Nevinovat”.
+      const witness = { fullName: 'Mara Martor', username: `mara_${run}`, email: `mara_${run}@ci.local`, password: 'parola-mara-foarte-sigura-1' };
+      const { token: witnessToken } = await api('user', '/users/register', { body: witness });
+      await api('user', '/reports', { token: witnessToken, body: { kind: 'USER', username: `radu_${run}`, reason: 'HARASSMENT' } });
       await logout();
       await login(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
-      // Pe tab-ul Admin apare câte rapoarte așteaptă (aici: mesajul raportat mai devreme).
+      // Pe tab-ul Admin apare câte rapoarte așteaptă (aici: mesajul raportat mai devreme și profilul de mai sus).
       const adminTab = visible(page.getByRole('tab', { name: /Admin/ })).first();
       const openReports = async () => Number((await adminTab.innerText()).match(/\d+/)?.[0] ?? 0);
       let before = 0;
       await eventually(async () => {
         before = await openReports();
-        if (before < 1) throw new Error(`Tab-ul Admin nu arată rapoartele: ${await adminTab.innerText()}`);
+        if (before < 2) throw new Error(`Tab-ul Admin nu arată rapoartele: ${await adminTab.innerText()}`);
       });
       await openTab('Admin', '/admin');
       await seen(`@${me.username}`);
+      const profileReport = `@${witness.username} a raportat contul @radu_${run}`;
       await seen('„Cumpără acum, reducere 90%!”');
       await seen(`@${me.username} a raportat contul @radu_${run}`);
-      // Pot fi și alte rapoarte deschise (în CI rămân cele din testele API): închidem doar cardul cu mesajul nostru.
-      await visible(page.locator('div').filter({ hasText: '„Cumpără acum, reducere 90%!”' })
-        .filter({ has: page.getByRole('button', { name: 'Închide raportul' }) })).last()
-        .getByRole('button', { name: 'Închide raportul' }).click();
+      await seen(profileReport);
+      // Pot fi și alte rapoarte deschise (în CI rămân cele din testele API): lucrăm doar pe cardurile noastre.
+      const decideOn = (text) => visible(page.locator('div').filter({ hasText: text })
+        .filter({ has: page.getByRole('button', { name: 'Decide' }) })).last().getByRole('button', { name: 'Decide' }).click();
+      await decideOn(profileReport);
+      await button('Nevinovat').click();
+      await field('Motiv / descriere').fill('Nu e nimic grav.');
+      await button('Aplică decizia').click();
+      await visible(page.getByText(profileReport)).first().waitFor({ state: 'detached' });
+
+      await decideOn('„Cumpără acum, reducere 90%!”');
+      await button('Vinovat parțial').click();
+      await field('Zile de ban (1–365)').fill('3');
+      await field('Motiv / descriere').fill('Spam în comunitate');
+      await visible(page.getByRole('switch', { name: 'Șterge și mesajul raportat' })).click();
+      await button('Aplică decizia').click();
       await visible(page.getByText('„Cumpără acum, reducere 90%!”')).first().waitFor({ state: 'detached' });
       await eventually(async () => {
-        if (await openReports() !== before - 1) throw new Error(`Tab-ul Admin nu a scăzut: ${await adminTab.innerText()}`);
+        if (await openReports() !== before - 2) throw new Error(`Tab-ul Admin nu a scăzut: ${await adminTab.innerText()}`);
       });
+      await visible(page.getByPlaceholder('Caută după nume, username sau email…')).fill(`radu_${run}`);
+      await seen(/^Ban până la /);
+      await seen('Spam în comunitate');
+    });
+
+    await step('ban: contul vede doar pagina de ban (motiv, perioadă); adminul scoate ban-ul și contul merge din nou', async () => {
+      const radu = { email: `radu_${run}@ci.local`, password: 'parola-radu-foarte-sigura-1' };
+      await logout();
+      await page.goto(`${BASE}/login`);
+      await field('Email').fill(radu.email);
+      await field('Parolă').fill(radu.password);
+      await button('Intră în cont').click();
+      await waitPath('/ban');
+      await visible(page.getByText('Ban', { exact: true })).first().waitFor();
+      await seen('Spam în comunitate');
+      await seen(/^3 zile, până la /);
+      if (await visible(page.getByRole('tab')).count()) throw new Error('Cu ban se văd tab-urile aplicației');
+      await page.goto(`${BASE}/tasks`);
+      await waitPath('/ban');
+      await button('Deconectează-te').click();
+      await waitPath('/login');
+
+      await login(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+      await openTab('Admin', '/admin');
+      await visible(page.getByPlaceholder('Caută după nume, username sau email…')).fill(`radu_${run}`);
+      await button('Scoate ban-ul').click();
+      await visible(page.getByText(/^Ban până la /)).first().waitFor({ state: 'detached' });
+      await logout();
+      await login(radu.email, radu.password);
     });
   }
 

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { translate } from '../i18n/core';
 
-import { ApiError, endSession, hasStoredSession, onSessionExpired, refreshSession, request, saveSession } from './api';
+import { ApiError, endSession, hasStoredSession, onBanned, onSessionExpired, refreshSession, request, saveSession } from './api';
 import { releaseDevice } from './push';
 import type { Session, User } from './types';
 
@@ -67,7 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMessage(translate('auth.sessionExpired'));
       setStatus('signedOut');
     });
-    return () => onSessionExpired(null);
+    onBanned((ban) => setUser((current) => (current ? { ...current, ban } : current)));
+    return () => {
+      onSessionExpired(null);
+      onBanned(null);
+    };
   }, [queryClient]);
 
   const startSession = useCallback(async (session: Session) => {
